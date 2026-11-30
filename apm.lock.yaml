@@ -1,5 +1,9 @@
 lockfile_version: '1'
-apm_version: 0.35.0
+apm_version: 0.39.1
+manifest_targets:
+- claude
+- copilot
+- cursor
 dependencies:
 - repo_url: _local/troubleshoot-opensearch
   name: troubleshoot-opensearch
@@ -103,6 +107,32 @@ dependencies:
   local_path: ./agent-packages/troubleshoot-opensearch/
   content_hash: sha256:bae3f0d2939d425887f62dd49cdcd6ace36f5046ed89a8f059f9e55d6ef37c62
   is_dev: true
+- repo_url: _local/validate-helm-chart
+  name: validate-helm-chart
+  version: 1.0.0
+  package_type: apm_package
+  deployed_files:
+  - .agents/skills/validate-helm-chart
+  - .agents/skills/validate-helm-chart/SKILL.md
+  - .claude/rules/validate-helm-chart.md
+  - .claude/skills/validate-helm-chart
+  - .claude/skills/validate-helm-chart/SKILL.md
+  - .cursor/rules/validate-helm-chart.mdc
+  - .github/instructions/validate-helm-chart.instructions.md
+  deployed_file_hashes:
+    .agents/skills/validate-helm-chart/SKILL.md: sha256:8e855334677321834a0a91d36bd265ad048d472155c857d18688ba558b919991
+    .claude/rules/validate-helm-chart.md: sha256:541d0c01a648a16d9ce2740a4539646eb881cc971521498269c8e99996c8f061
+    .claude/skills/validate-helm-chart/SKILL.md: sha256:8e855334677321834a0a91d36bd265ad048d472155c857d18688ba558b919991
+    .cursor/rules/validate-helm-chart.mdc: sha256:482077ce3ca1340c6da9011b4874d2fcca40771ca44c96dd8c43e7dc4987a7be
+    .github/instructions/validate-helm-chart.instructions.md: sha256:6df21358e5c6b5280ffd3abd5e3df20df616b5cf31c240ca2eae4c75459608ba
+  source: local
+  local_path: ./agent-packages/validate-helm-chart/
+  content_hash: sha256:cc543a936921632a2759d1da7c7be0338faaa8ce19b0cc0c2360c90baa834696
+  is_dev: true
+  package_targets:
+  - claude
+  - copilot
+  - cursor
 deployments:
 - kind: project-relative
   target: claude
@@ -113,6 +143,15 @@ deployments:
   - ./agent-packages/troubleshoot-opensearch/
   active_owner: ./agent-packages/troubleshoot-opensearch/
   content_hash: sha256:a307a55847378357a1856717202de4192bbf56ae07e84331f09ab0898f83f76e
+- kind: project-relative
+  target: claude
+  value: .claude/rules/validate-helm-chart.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/validate-helm-chart/
+  active_owner: ./agent-packages/validate-helm-chart/
+  content_hash: sha256:541d0c01a648a16d9ce2740a4539646eb881cc971521498269c8e99996c8f061
 - kind: project-relative
   target: claude
   value: .claude/skills/troubleshoot-opensearch
@@ -311,6 +350,24 @@ deployments:
   - ./agent-packages/troubleshoot-opensearch/
   active_owner: ./agent-packages/troubleshoot-opensearch/
   content_hash: sha256:6ca3563e4ef52e3cd0dbccf6fcbe562f39adf153a1ffcbfe13d1098389aa763e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/validate-helm-chart
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/validate-helm-chart/
+  active_owner: ./agent-packages/validate-helm-chart/
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/validate-helm-chart/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/validate-helm-chart/
+  active_owner: ./agent-packages/validate-helm-chart/
+  content_hash: sha256:8e855334677321834a0a91d36bd265ad048d472155c857d18688ba558b919991
 - kind: project-relative
   target: copilot
   value: .agents/skills/troubleshoot-opensearch
@@ -511,6 +568,24 @@ deployments:
   content_hash: sha256:6ca3563e4ef52e3cd0dbccf6fcbe562f39adf153a1ffcbfe13d1098389aa763e
 - kind: project-relative
   target: copilot
+  value: .agents/skills/validate-helm-chart
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/validate-helm-chart/
+  active_owner: ./agent-packages/validate-helm-chart/
+  content_hash: null
+- kind: project-relative
+  target: copilot
+  value: .agents/skills/validate-helm-chart/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/validate-helm-chart/
+  active_owner: ./agent-packages/validate-helm-chart/
+  content_hash: sha256:8e855334677321834a0a91d36bd265ad048d472155c857d18688ba558b919991
+- kind: project-relative
+  target: copilot
   value: .github/instructions/troubleshoot-opensearch.instructions.md
   runtime: null
   scope: project
@@ -518,6 +593,15 @@ deployments:
   - ./agent-packages/troubleshoot-opensearch/
   active_owner: ./agent-packages/troubleshoot-opensearch/
   content_hash: sha256:b744b0c9824262415515b5b8722bc2fc92632b47246a0fe8b131d3cf01615190
+- kind: project-relative
+  target: copilot
+  value: .github/instructions/validate-helm-chart.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/validate-helm-chart/
+  active_owner: ./agent-packages/validate-helm-chart/
+  content_hash: sha256:6df21358e5c6b5280ffd3abd5e3df20df616b5cf31c240ca2eae4c75459608ba
 - kind: project-relative
   target: cursor
   value: .cursor/rules/troubleshoot-opensearch.mdc
@@ -527,3 +611,12 @@ deployments:
   - ./agent-packages/troubleshoot-opensearch/
   active_owner: ./agent-packages/troubleshoot-opensearch/
   content_hash: sha256:d195f363a35d235fde5cd015cfef7702ccd116a827e1d74f57993816f8c8cbac
+- kind: project-relative
+  target: cursor
+  value: .cursor/rules/validate-helm-chart.mdc
+  runtime: null
+  scope: project
+  owners:
+  - ./agent-packages/validate-helm-chart/
+  active_owner: ./agent-packages/validate-helm-chart/
+  content_hash: sha256:482077ce3ca1340c6da9011b4874d2fcca40771ca44c96dd8c43e7dc4987a7be

@@ -1,0 +1,13 @@
+name: validate-helm-chart
+version: 1.0.0
+description: Reproduce the Helm lint and Helm template checks of the OpenSearch chart locally.
+author: Netcracker
+targets:
+  - claude
+  - copilot
+  - cursor
+dependencies:
+  apm: []
+  mcp: []
+includes: auto
+scripts: {}
