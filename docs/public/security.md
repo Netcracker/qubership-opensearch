@@ -70,7 +70,6 @@ Operator performs necessary logic to apply new credentials to OpenSearch pods.
 
 The manual password changing procedures for OpenSearch Service is described in respective guide:
 
-
 * [Password changing guide](/docs/public/password-changing.md)
 
 # General Consideration
