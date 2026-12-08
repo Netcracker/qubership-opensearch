@@ -9,7 +9,7 @@ Topics covered in this section:
 
 # Overview
 
-This documentation describes monitoring dashboards, their metrics, Zabbix alarms and Prometheus alerts.
+This documentation describes monitoring dashboards, their metrics, and Prometheus alerts.
 
 The dashboards provide the following parameters to configure at the top of the dashboard:
 
