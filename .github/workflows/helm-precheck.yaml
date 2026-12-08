@@ -1,0 +1,28 @@
+---
+name: "Pre-check: Helm"
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    branches: ["**"]
+    paths:
+      - "operator/charts/**"
+      - ".github/workflows/helm-precheck.yaml"
+
+jobs:
+  helm-precheck:
+    name: Helm Precheck
+    runs-on: ubuntu-latest
+    env:
+      KUBECONFORM_EXTRA_ARGS: "-strict=false -schema-location /usr/share/kubernetes-json-schema/master-standalone-strict/{{.ResourceKind}}{{.KindSuffix}}.json"
+      HELM_TEMPLATE_EXTRA_ARGS: "--api-versions gateway.networking.k8s.io/v1 --api-versions networking.k8s.io/v1/Ingress"
+    container:
+      image: ghcr.io/netcracker/helm-precheck:main@sha256:35b7bb3bb0aec943ea2048fdb41d7b60673fbf13e68cdab0bc3259f7913c1561
+      options: --entrypoint=""
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - run: /usr/local/bin/helm-lint.sh "$GITHUB_WORKSPACE"
