@@ -2726,6 +2726,8 @@ Helm rendering, so rerun Helm upgrade after the CRD is installed. By default, th
 from `API_DBAAS_ADDRESS` (`<protocol>://<aggregator>.<namespace>:<port>`). Set
 `dbaasAdapter.declarativeRegistration.operatorNamespace` explicitly only to override the derived value.
 
+For troubleshooting, see [Declarative DBaaS Registration Issues](/docs/public/troubleshooting.md#declarative-dbaas-registration-issues).
+
 ### DBaaS Adapter Migration
 
 There is no migration between the Elasticsearch DBaaS adapter and the OpenSearch DBaaS adapter, because they use different approaches for managing resources and different microservice clients.
