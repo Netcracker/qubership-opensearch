@@ -18,11 +18,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"strings"
-
 	"github.com/Netcracker/dbaas-opensearch-adapter/api"
 	"github.com/Netcracker/dbaas-opensearch-adapter/common"
+	"net/http"
+	"strings"
 )
 
 const (
