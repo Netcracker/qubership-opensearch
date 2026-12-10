@@ -18,11 +18,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/Netcracker/dbaas-opensearch-adapter/api"
-	"github.com/Netcracker/dbaas-opensearch-adapter/common"
-	"io"
 	"net/http"
 	"strings"
+
+	"github.com/Netcracker/dbaas-opensearch-adapter/api"
+	"github.com/Netcracker/dbaas-opensearch-adapter/common"
 )
 
 const (
@@ -200,8 +200,7 @@ func (bp BaseProvider) createRole(clusterPermissions []string, indexPermissions 
 		return nil
 	}
 
-	responseBody, _ := io.ReadAll(response.Body)
-	return fmt.Errorf("role with name [%s] is not created: status %d, response: %s", name, response.StatusCode, responseBody)
+	return fmt.Errorf("role with name [%s] is not created: %+v", name, response.Body)
 }
 
 func (bp BaseProvider) GetRole(name string) (*Role, error) {
