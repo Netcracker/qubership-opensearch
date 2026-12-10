@@ -9,12 +9,6 @@ metadata:
 {{ include "opensearch-service.defaultLabels" . | indent 4 }}
 rules:
   - apiGroups:
-      - netcracker.com
-    resources:
-      - "*"
-    verbs:
-      - get
-  - apiGroups:
       - ""
     resources:
       - pods

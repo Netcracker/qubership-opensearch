@@ -8,7 +8,7 @@ rules:
   - apiGroups:
       - netcracker.com
     resources:
-      - "*"
+      - opensearchservices
     verbs:
       - create
       - get
@@ -17,6 +17,20 @@ rules:
       - update
       - watch
       - delete
+  - apiGroups:
+      - netcracker.com
+    resources:
+      - opensearchservices/status
+    verbs:
+      - get
+      - patch
+      - update
+  - apiGroups:
+      - netcracker.com
+    resources:
+      - opensearchservices/finalizers
+    verbs:
+      - update
   - apiGroups:
       - ""
     resources:
