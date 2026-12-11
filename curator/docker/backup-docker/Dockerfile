@@ -16,7 +16,7 @@ RUN go mod download
 COPY curator/docker/backup-docker/indices_migration_tool/main.go main.go
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GO111MODULE=on go build -a -o migration_tool main.go
 
-FROM ghcr.io/netcracker/qubership-backup-daemon-go:0.1.26
+FROM ghcr.io/netcracker/qubership-backup-daemon-go:0.1.29@sha256:b8f9c6610705eb8db96baa3d8ecf611cd349e6842b77f4e16532d2960ebcf1cb
 ARG TARGETOS
 ARG TARGETARCH
 
