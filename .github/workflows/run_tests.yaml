@@ -17,7 +17,7 @@ jobs:
     outputs:
       skip_tests: ${{ steps.check.outputs.skip_tests }}
     steps:
-      - name: Check if dev_build.yml was triggered for this commit
+      - name: Check if build.yml was triggered for this commit
         id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -27,19 +27,19 @@ jobs:
           else
             SHA="${{ github.sha }}"
           fi
-          RUNS=$(gh run list --workflow dev_build.yml --repo ${{ github.repository }} --commit $SHA)
+          RUNS=$(gh run list --workflow build.yml --repo ${{ github.repository }} --commit $SHA)
           SKIP_TESTS="false"
           if [ -z "$RUNS" ]; then
             SKIP_TESTS="true"
           fi
           echo SKIP_TESTS: $SKIP_TESTS
           echo "skip_tests=$SKIP_TESTS" >> $GITHUB_OUTPUT
-      - name: Wait for dev_build.yml to complete
+      - name: Wait for build.yml to complete
         if: steps.check.outputs.skip_tests == 'false'
         uses: netcracker/qubership-workflow-hub/actions/wait-for-workflow@4ce44398bac0a6f82e55aeb4a753aada3530de5b  # v2.7.1
         id: wait
         with:
-          workflow: dev_build.yml
+          workflow: build.yml
           token: ${{ secrets.GITHUB_TOKEN }}
           poll-interval: 20
 
