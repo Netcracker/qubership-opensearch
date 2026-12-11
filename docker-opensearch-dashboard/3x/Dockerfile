@@ -1,4 +1,4 @@
-FROM opensearchproject/opensearch-dashboards:3.9.0
+FROM opensearchproject/opensearch-dashboards:3.10.0
 
 USER 0
 

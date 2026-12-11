@@ -112,15 +112,15 @@ func (cs *ClientStub) roleManipulations(name string, method string) string {
 	case http.MethodGet:
 		switch {
 		case strings.Contains(name, "dml"):
-			return `{"dbaas_dml_role":{"reserved":false,"hidden":false,"cluster_permissions":["cluster_composite_ops","CLUSTER_COMPOSITE_OPS","cluster:monitor/state"],"index_permissions":[{"index_patterns":["${attr.internal.resource_prefix}*"],"fls":[],"masked_fields":[],"allowed_actions":["indices:data/*","INDICES:DATA/*", "indices:admin/mapping/put"]}],"tenant_permissions":[],"static":false}}`
+			return `{"dbaas_dml_role":{"reserved":false,"hidden":false,"cluster_permissions":["cluster_composite_ops","cluster:monitor/state"],"index_permissions":[{"index_patterns":["${attr.internal.resource_prefix}*"],"fls":[],"masked_fields":[],"allowed_actions":["indices:data/*", "indices:admin/mapping/put"]}],"tenant_permissions":[],"static":false}}`
 		case strings.Contains(name, "readonly"):
-			return `{"dbaas_readonly_role":{"reserved":false,"hidden":false,"cluster_permissions":["cluster:monitor/state"],"index_permissions":[{"index_patterns":["${attr.internal.resource_prefix}*"],"fls":[],"masked_fields":[],"allowed_actions":["indices:data/read/*","INDICES:DATA/READ/*"]}],"tenant_permissions":[],"static":false}}`
+			return `{"dbaas_readonly_role":{"reserved":false,"hidden":false,"cluster_permissions":["cluster:monitor/state"],"index_permissions":[{"index_patterns":["${attr.internal.resource_prefix}*"],"fls":[],"masked_fields":[],"allowed_actions":["indices:data/read/*"]}],"tenant_permissions":[],"static":false}}`
 		case strings.Contains(name, "ism_with_plugin"):
 			return `{"dbaas_ism_role":{"reserved":false,"hidden":false,"cluster_permissions":["cluster:admin/opendistro/ism/*","cluster:monitor/state"],"index_permissions":[{"index_patterns":["*"],"fls":[],"masked_fields":[],"allowed_actions":["indices:admin/opensearch/ism/managedindex"]}],"tenant_permissions":[],"static":false}}`
 		case strings.Contains(name, "ism"):
 			return `{"dbaas_ism_role":{"reserved":false,"hidden":false,"cluster_permissions":["cluster:admin/opendistro/ism/*","cluster:monitor/state"],"index_permissions":[{"index_patterns":["*"],"fls":[],"masked_fields":[],"allowed_actions":["indices:admin/opensearch/ism/managedindex","indices:admin/delete","indices:admin/rollover","indices:monitor/stats"]}],"tenant_permissions":[],"static":false}}`
 		default:
-			return `{"dbaas_admin_role":{"reserved":false,"hidden":false,"cluster_permissions":["cluster_composite_ops","CLUSTER_COMPOSITE_OPS","cluster_manage_index_templates","indices:admin/template/*","indices:admin/index_template/*","cluster:monitor/state"],"index_permissions":[{"index_patterns":["${attr.internal.resource_prefix}*"],"fls":[],"masked_fields":[],"allowed_actions":["indices_all","INDICES_ALL"]},{"index_patterns":["*"],"fls":[],"masked_fields":[],"allowed_actions":["indices:admin/index_template/*","indices:admin/aliases/get","indices:admin/resize","indices:admin/refresh"]}],"tenant_permissions":[],"static":false}}`
+			return `{"dbaas_admin_role":{"reserved":false,"hidden":false,"cluster_permissions":["cluster_composite_ops","cluster_manage_index_templates","indices:admin/template/*","indices:admin/index_template/*","cluster:monitor/state"],"index_permissions":[{"index_patterns":["${attr.internal.resource_prefix}*"],"fls":[],"masked_fields":[],"allowed_actions":["indices_all"]},{"index_patterns":["*"],"fls":[],"masked_fields":[],"allowed_actions":["indices:admin/index_template/*","indices:admin/aliases/get","indices:admin/resize","indices:admin/refresh"]}],"tenant_permissions":[],"static":false}}`
 		}
 	case http.MethodDelete:
 		return fmt.Sprintf(`{"status":"OK","message":"'%s' deleted."}`, name)
