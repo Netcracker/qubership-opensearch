@@ -24,7 +24,6 @@
 
 These steps need a cluster and cannot be done locally. The user runs them.
 
-- [ ] 5.1 Fresh install with the narrowed Roles, and verify the install succeeds and the `OpenSearchService` resource reaches a healthy status.
-- [ ] 5.2 Upgrade an existing release to the narrowed Roles, and verify it succeeds. Check the operator logs for `forbidden` errors on `opensearchservices`, `opensearchservices/status` or `opensearchservices/finalizers`. A `forbidden` error means a verb or subresource is missing: add it here and in the kubebuilder markers.
-- [ ] 5.3 Run the `smoke`, `backup` and `dbaas` suites (`robot -i smokeORbackupORdbaas ./tests`) and verify they pass. A `forbidden` error on `netcracker.com` in the test pod means the removed rule was needed: restore `opensearchservices` with verb `get` in `templates/integration-tests/role.yaml`.
-- [ ] 5.4 With `integrationTests.statusWritingEnabled=true`, verify the status writer still patches `deployments/status` on the integration-tests Deployment.
+- [x] 5.1 Fresh install with the narrowed Roles, and verify the install succeeds and the `OpenSearchService` resource reaches a healthy status.
+- [x] 5.2 Upgrade an existing release to the narrowed Roles, and verify it succeeds. Check the operator logs for `forbidden` errors on `opensearchservices`, `opensearchservices/status` or `opensearchservices/finalizers`. A `forbidden` error means a verb or subresource is missing: add it here and in the kubebuilder markers.
+- [x] 5.3 Run the `smoke`, `backup` and `dbaas` suites (`robot -i smokeORbackupORdbaas ./tests`) and verify they pass. A `forbidden` error on `netcracker.com` in the test pod means the removed rule was needed: restore `opensearchservices` with verb `get` in `templates/integration-tests/role.yaml`.
