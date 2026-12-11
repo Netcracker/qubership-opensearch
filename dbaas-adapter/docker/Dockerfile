@@ -1,5 +1,5 @@
 # Note: this uses host platform for the build, and we ask go build to target the needed platform, so we do not spend time on qemu emulation when running "go build"
-FROM --platform=$BUILDPLATFORM golang:1.27.1-alpine3.24 as builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 as builder
 ARG BUILDPLATFORM
 ARG TARGETOS
 ARG TARGETARCH
