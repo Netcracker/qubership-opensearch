@@ -1,4 +1,4 @@
-FROM opensearchproject/opensearch-dashboards:2.19.7
+FROM opensearchproject/opensearch-dashboards:2.19.7@sha256:a8e6342868fe56d9443786793708edcc8bbd6b8a58b62392e148d0051683fa59
 
 USER 0:0
 

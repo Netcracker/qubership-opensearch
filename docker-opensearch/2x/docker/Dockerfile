@@ -1,4 +1,4 @@
-ARG OPENSEARCH_BASE='opensearchproject/opensearch:2.19.8'
+ARG OPENSEARCH_BASE='opensearchproject/opensearch:2.19.8@sha256:0171f36eee4c50f5251e858458216612c4b86bbf4cba4eb28e3b0708944266cf'
 
 FROM $OPENSEARCH_BASE
 
