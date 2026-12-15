@@ -59,8 +59,8 @@ Monorepo. `go.mod` files live under `operator/`, `dbaas-adapter/` and
 ## Prohibited Actions
 
 - Do not edit generated files by hand (`operator/api/v1/zz_generated.deepcopy.go`,
-  CRDs under `operator/config/crd/`); regenerate them with `make generate`
-  and `make manifests`.
+  CRDs in `operator/config/crd/bases` and `config/crd/old`); regenerate them
+  with `make generate` and `make manifests`.
 - Do not change `crds/crd.yaml` in the chart other than by syncing it from
   the `make manifests` output.
 - Do not remove, rename or change the shape of existing CRD fields or Helm
@@ -74,7 +74,8 @@ All changes MUST be backward compatible.
 
 ### CRDs
 
-- Add new functionality through new optional fields.
+- Add new functionality through new optional fields. Do not change the
+  semantics or shape of existing fields.
 - If a breaking change is unavoidable, stop and ask the user for explicit
   approval before adding a new API version.
 - After editing anything under `operator/api/`, run `make generate` and
@@ -88,8 +89,8 @@ All changes MUST be backward compatible.
   values files.
 - Document every new parameter in `docs/public/installation.md` and keep
   `values.schema.json` in sync (`operator/dev-kit/make_json_schema.sh`).
-- Reuse shared templates in `templates/_helpers.tpl` for labels, images
-  and security contexts.
+- Reuse shared templates in `templates/_helpers.tpl` for labels,
+  annotations, images and security contexts.
 - Every change must be tested with `helm template` (e.g. with the chart's
   `example.yaml` or `external.yaml` values files).
 
