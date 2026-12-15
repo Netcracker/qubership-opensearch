@@ -21,7 +21,7 @@
       }
     ]
   },
-  "description": "InfluxDB dashboards for telegraf metrics",
+  "description": "Prometheus dashboards for telegraf metrics",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "gnetId": 61,

@@ -1,6 +1,6 @@
 # OpenSearch Monitoring
 
-InfluxDB dashboards for telegraf metrics
+Prometheus dashboards for telegraf metrics
 
 ## Tags
 
