@@ -30,4 +30,4 @@
 
 - [x] 3.1 `helm lint` and `helm template` succeed for every profile
 - [x] 3.2 The pre-check passes in CI for the pull request
-- [ ] 3.3 The `prechecks` job and the image build pass in CI with the new pin
+- [x] 3.3 The `prechecks` job and the image build pass in CI with the new pin
