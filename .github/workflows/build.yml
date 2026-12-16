@@ -61,12 +61,27 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('image-pr-{0}', github.ref) || format('image-run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: >-
+    ${{ github.event_name == 'pull_request' && format('image-pr-{0}', github.ref)
+    || (github.event_name == 'push' && github.ref != 'refs/heads/main' && github.event.deleted != true
+    && format('image-push-{0}', github.ref))
+    || format('image-run-{0}', github.run_id) }}
+  cancel-in-progress: >-
+    ${{ github.event_name == 'pull_request'
+    || (github.event_name == 'push' && github.ref != 'refs/heads/main' && github.event.deleted != true) }}
 
 jobs:
+  prechecks:
+    uses: Netcracker/platform-ci-toolkit/.github/workflows/prechecks.yml@fa6db070b85f99a92223b3da4094456919c37ecd
+    permissions:
+      contents: read
+    with:
+      skill-paths: agent-packages/troubleshoot-opensearch/.apm/skills
+      helm-template-extra-args: "--api-versions gateway.networking.k8s.io/v1 --api-versions networking.k8s.io/v1/Ingress --api-versions policy/v1/PodDisruptionBudget"
+
   multiplatform_build:
-    uses: Netcracker/platform-ci-toolkit/.github/workflows/docker-buildx.yml@7fe153be315dff0db4a295ed73526d19e6489923
+    needs: prechecks
+    uses: Netcracker/platform-ci-toolkit/.github/workflows/docker-buildx.yml@fa6db070b85f99a92223b3da4094456919c37ecd
     permissions:
       contents: read
       packages: write
@@ -76,4 +91,3 @@ jobs:
       dry-run: ${{ inputs.dry-run == true }}
       tags: ${{ inputs.tags || '' }}
       replace-symbol: ${{ inputs.replace-symbol || '_' }}
-      helm-template-extra-args: "--api-versions gateway.networking.k8s.io/v1 --api-versions networking.k8s.io/v1/Ingress"
