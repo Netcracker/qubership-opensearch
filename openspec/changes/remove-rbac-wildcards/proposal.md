@@ -12,6 +12,7 @@ Deployment roles in production need explicit permissions. The RBAC wildcard chec
   - `opensearchservices/finalizers`: update
 - **Integration-tests Role** (`templates/integration-tests/role.yaml`, Role `<fullname>-integration-tests`): remove the `netcracker.com` / `*` rule (verb `get`). Nothing in `integration-tests/` calls a `netcracker.com` custom resource, and every other rule in the Role is still required, so the Role itself stays.
 - **Installation guide** (`docs/public/installation.md`, "Deployment Permissions"): replace `resources: ["*"]` for `netcracker.com` in the deployment user's Role with `opensearchservices`, `opensearchservices/status` and `opensearchservices/finalizers`, keeping the same verbs. Escalation prevention requires the deployer to hold every permission that the operator Role it creates grants.
+- **`qubership.org` group:** the three operator rules and the matching rules in the installation guide list `qubership.org` next to `netcracker.com`, as requested in review. The operator code uses only `netcracker.com`.
 - No new Helm values, no CRD or API change, no change to rendered resources other than the two Roles.
 
 ## Capabilities

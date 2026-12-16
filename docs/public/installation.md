@@ -270,6 +270,7 @@ To avoid using `cluster-wide` rights during the deployment, the following condit
     rules:
       - apiGroups:
           - netcracker.com
+          - qubership.org
         resources:
           - opensearchservices
         verbs:
@@ -282,6 +283,7 @@ To avoid using `cluster-wide` rights during the deployment, the following condit
           - delete
       - apiGroups:
           - netcracker.com
+          - qubership.org
         resources:
           - opensearchservices/status
         verbs:
@@ -290,6 +292,7 @@ To avoid using `cluster-wide` rights during the deployment, the following condit
           - update
       - apiGroups:
           - netcracker.com
+          - qubership.org
         resources:
           - opensearchservices/finalizers
         verbs:
