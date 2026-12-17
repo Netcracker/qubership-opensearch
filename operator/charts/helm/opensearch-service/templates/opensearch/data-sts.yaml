@@ -279,6 +279,7 @@ spec:
 {{ toYaml .Values.opensearch.extraVolumes | indent 6 }}
 {{- end }}
   {{- if and .Values.opensearch.data.persistence.enabled (not .Values.opensearch.data.persistence.existingClaim) }}
+  {{- $_ := include "opensearch.pvcResizerGuard" (dict "root" . "sts" (printf "%s-data" (include "opensearch.fullname" .)) "size" .Values.opensearch.data.persistence.size "path" "opensearch.data.persistence.size") }}
   volumeClaimTemplates:
     - metadata:
         name: pvc

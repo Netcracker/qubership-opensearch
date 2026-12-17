@@ -1656,3 +1656,80 @@ Mount path for env→file migrated pod secrets (readOnly projected volume).
 {{- define "opensearch.podSecretsMountPath" -}}
 {{- printf "/etc/secrets/%s-pod-secrets" .service -}}
 {{- end -}}
+
+{{/*
+Converts a Kubernetes storage quantity (for example 5Gi, 5120Mi, 5G, 5368709120) to bytes.
+Returns an empty string when the value cannot be parsed.
+*/}}
+{{- define "opensearch.quantityToBytes" -}}
+{{- $q := "" -}}
+{{- if kindIs "float64" . -}}
+  {{- $q = printf "%.0f" . -}}
+{{- else -}}
+  {{- $q = . | toString | trim -}}
+{{- end -}}
+{{- $num := regexFind "^[0-9]+(\\.[0-9]+)?" $q -}}
+{{- $suffix := trimPrefix $num $q -}}
+{{- $multipliers := dict "" 1.0 "k" 1000.0 "M" 1000000.0 "G" 1000000000.0 "T" 1000000000000.0 "P" 1000000000000000.0 "E" 1000000000000000000.0 "Ki" 1024.0 "Mi" 1048576.0 "Gi" 1073741824.0 "Ti" 1099511627776.0 "Pi" 1125899906842624.0 "Ei" 1152921504606846976.0 -}}
+{{- if and $num (hasKey $multipliers $suffix) -}}
+  {{- printf "%.0f" (mulf (float64 $num) (index $multipliers $suffix)) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Prints "true" when two storage quantities are equal (5Gi equals 5120Mi).
+Values that cannot be parsed as quantities are compared as strings.
+Parameters: dict with "a" and "b".
+*/}}
+{{- define "opensearch.sizesEqual" -}}
+{{- $a := include "opensearch.quantityToBytes" .a -}}
+{{- $b := include "opensearch.quantityToBytes" .b -}}
+{{- if and $a $b -}}
+  {{- if eq $a $b -}}true{{- end -}}
+{{- else if eq (toString .a) (toString .b) -}}true{{- end -}}
+{{- end -}}
+
+{{/*
+Fails the render when a PVC changed by the external PVC resizer job (annotation
+'pvc-changed-by-job-from') requests a size that differs from the chart value.
+Pure check, takes the already looked-up PVCs.
+Parameters: dict with
+  "items" - list of PersistentVolumeClaim objects
+  "match" - regular expression the PVC name must match
+  "size"  - size from the chart values
+  "path"  - name of the chart parameter holding the size (used in the message)
+*/}}
+{{- define "opensearch.pvcResizerGuard.check" -}}
+{{- $ctx := . -}}
+{{- range $pvc := $ctx.items -}}
+  {{- $name := dig "metadata" "name" "" $pvc -}}
+  {{- if regexMatch $ctx.match $name -}}
+    {{- $annotations := dig "metadata" "annotations" (dict) $pvc -}}
+    {{- if hasKey $annotations "pvc-changed-by-job-from" -}}
+      {{- $actual := dig "spec" "resources" "requests" "storage" "" $pvc | toString -}}
+      {{- if not (include "opensearch.sizesEqual" (dict "a" $actual "b" $ctx.size)) -}}
+        {{- fail (printf "\nError: PVC '%s' was changed by the PVC resizer job (annotation 'pvc-changed-by-job-from: %s') and requests '%s', but '%s' is '%s'.\nSet '%s' to '%s' and run the deployment again." $name (index $annotations "pvc-changed-by-job-from") $actual $ctx.path $ctx.size $ctx.path $actual) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Checks the PVCs of one OpenSearch component against the size from the chart values.
+Does nothing when no cluster is reachable (helm template, --dry-run) because lookup returns nothing.
+Parameters: dict with
+  "root" - the root context
+  "sts"  - StatefulSet name: checks PVCs named pvc-<sts>-<ordinal>
+  "pvc"  - exact PVC name (used when "sts" is not set)
+  "size" - size from the chart values
+  "path" - name of the chart parameter holding the size
+*/}}
+{{- define "opensearch.pvcResizerGuard" -}}
+{{- $match := printf "^%s$" (regexQuoteMeta (default "" .pvc)) -}}
+{{- if .sts -}}
+  {{- $match = printf "^%s-[0-9]+$" (regexQuoteMeta (printf "pvc-%s" .sts)) -}}
+{{- end -}}
+{{- $pvcs := lookup "v1" "PersistentVolumeClaim" .root.Release.Namespace "" -}}
+{{- include "opensearch.pvcResizerGuard.check" (dict "items" (default (list) $pvcs.items) "match" $match "size" .size "path" .path) -}}
+{{- end -}}

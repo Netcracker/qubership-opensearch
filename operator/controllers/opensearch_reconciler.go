@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -59,6 +60,7 @@ const (
 	allAccess                       = "all_access"
 	claimTemplateName               = "pvc"
 	pvcResizeFinalizer              = "opensearch.netcracker.com/pvc-resize"
+	pvcChangedByJobAnnotation       = "pvc-changed-by-job-from"
 	pvcResizeStateTimeout           = 2 * time.Minute
 	pvcResizeHoldTimeout            = 10 * time.Minute
 	pvcResizePodStopTimeout         = 2 * time.Minute
@@ -132,6 +134,10 @@ func NewOpenSearchReconciler(r *OpenSearchServiceReconciler, cr *opensearchservi
 
 func (r OpenSearchReconciler) Reconcile() error {
 	r.logger.Info("Begin OpenSearch Reconcile procedure.")
+
+	if err := r.removePVCResizerAnnotation(context.Background()); err != nil {
+		return err
+	}
 
 	restClient, err := r.createRestClientWithOldCreds()
 	if err != nil {
@@ -1465,4 +1471,49 @@ func podHeldAndStopped(pod *corev1.Pod) bool {
 		}
 	}
 	return true
+}
+
+// removePVCResizerAnnotation removes the pvc-changed-by-job-from annotation set by the external PVC resizer job
+// from the OpenSearch PVCs. The Helm chart refuses to render when the annotated PVC size differs from the chart
+// value, so reaching the operator means the deployment already uses the new size and the annotation is obsolete.
+// PVCs are discovered by name and not through StatefulSet replicas, because the job leaves StatefulSets scaled to 0.
+func (r OpenSearchReconciler) removePVCResizerAnnotation(ctx context.Context) error {
+	pvcList := &corev1.PersistentVolumeClaimList{}
+	if err := r.reconciler.Client.List(ctx, pvcList, client.InNamespace(r.cr.Namespace)); err != nil {
+		return err
+	}
+	var patterns []*regexp.Regexp
+	for _, stsName := range strings.Split(r.cr.Spec.OpenSearch.StatefulSetNames, ",") {
+		stsName = strings.TrimSpace(stsName)
+		if stsName == "" {
+			continue
+		}
+		patterns = append(patterns, regexp.MustCompile(
+			fmt.Sprintf(`^%s-%s-\d+$`, claimTemplateName, regexp.QuoteMeta(stsName))))
+	}
+	exactNames := []string{fmt.Sprintf("%s-%s-snapshots", claimTemplateName, r.cr.Name)}
+	if r.cr.Spec.Curator != nil && r.cr.Spec.Curator.Name != "" {
+		exactNames = append(exactNames, fmt.Sprintf("%s-%s", claimTemplateName, r.cr.Spec.Curator.Name))
+	}
+
+	for i := range pvcList.Items {
+		pvc := &pvcList.Items[i]
+		if _, annotated := pvc.Annotations[pvcChangedByJobAnnotation]; !annotated {
+			continue
+		}
+		if !slices.Contains(exactNames, pvc.Name) &&
+			!slices.ContainsFunc(patterns, func(p *regexp.Regexp) bool { return p.MatchString(pvc.Name) }) {
+			continue
+		}
+		old := pvc.DeepCopy()
+		delete(pvc.Annotations, pvcChangedByJobAnnotation)
+		if err := r.reconciler.Client.Patch(ctx, pvc, client.MergeFrom(old)); err != nil {
+			if apierrors.IsNotFound(err) {
+				continue
+			}
+			return fmt.Errorf("failed to remove annotation %s from PVC %s: %w", pvcChangedByJobAnnotation, pvc.Name, err)
+		}
+		r.logger.Info("Removed PVC resizer job annotation", "pvc", pvc.Name, "annotation", pvcChangedByJobAnnotation)
+	}
+	return nil
 }
