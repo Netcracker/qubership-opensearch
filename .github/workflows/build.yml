@@ -72,7 +72,7 @@ concurrency:
 
 jobs:
   prechecks:
-    uses: Netcracker/platform-ci-toolkit/.github/workflows/prechecks.yml@0.3.0
+    uses: Netcracker/platform-ci-toolkit/.github/workflows/prechecks.yml@8b8bb45c72c7d42161715648c8c4682506264274 # 0.3.0
     permissions:
       contents: read
     with:
