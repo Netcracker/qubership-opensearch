@@ -1658,40 +1658,9 @@ Mount path for env→file migrated pod secrets (readOnly projected volume).
 {{- end -}}
 
 {{/*
-Converts a Kubernetes storage quantity (for example 5Gi, 5120Mi, 5G, 5368709120) to bytes.
-Returns an empty string when the value cannot be parsed.
-*/}}
-{{- define "opensearch.quantityToBytes" -}}
-{{- $q := "" -}}
-{{- if kindIs "float64" . -}}
-  {{- $q = printf "%.0f" . -}}
-{{- else -}}
-  {{- $q = . | toString | trim -}}
-{{- end -}}
-{{- $num := regexFind "^[0-9]+(\\.[0-9]+)?" $q -}}
-{{- $suffix := trimPrefix $num $q -}}
-{{- $multipliers := dict "" 1.0 "k" 1000.0 "M" 1000000.0 "G" 1000000000.0 "T" 1000000000000.0 "P" 1000000000000000.0 "E" 1000000000000000000.0 "Ki" 1024.0 "Mi" 1048576.0 "Gi" 1073741824.0 "Ti" 1099511627776.0 "Pi" 1125899906842624.0 "Ei" 1152921504606846976.0 -}}
-{{- if and $num (hasKey $multipliers $suffix) -}}
-  {{- printf "%.0f" (mulf (float64 $num) (index $multipliers $suffix)) -}}
-{{- end -}}
-{{- end -}}
-
-{{/*
-Prints "true" when two storage quantities are equal (5Gi equals 5120Mi).
-Values that cannot be parsed as quantities are compared as strings.
-Parameters: dict with "a" and "b".
-*/}}
-{{- define "opensearch.sizesEqual" -}}
-{{- $a := include "opensearch.quantityToBytes" .a -}}
-{{- $b := include "opensearch.quantityToBytes" .b -}}
-{{- if and $a $b -}}
-  {{- if eq $a $b -}}true{{- end -}}
-{{- else if eq (toString .a) (toString .b) -}}true{{- end -}}
-{{- end -}}
-
-{{/*
 Fails the render when a PVC changed by the external PVC resizer job (annotation
 'pvc-changed-by-job-from') requests a size that differs from the chart value.
+Sizes are compared as strings (storage is always given in Gi).
 Pure check, takes the already looked-up PVCs.
 Parameters: dict with
   "items" - list of PersistentVolumeClaim objects
@@ -1707,8 +1676,8 @@ Parameters: dict with
     {{- $annotations := dig "metadata" "annotations" (dict) $pvc -}}
     {{- if hasKey $annotations "pvc-changed-by-job-from" -}}
       {{- $actual := dig "spec" "resources" "requests" "storage" "" $pvc | toString -}}
-      {{- if not (include "opensearch.sizesEqual" (dict "a" $actual "b" $ctx.size)) -}}
-        {{- fail (printf "\nError: PVC '%s' was changed by the PVC resizer job (annotation 'pvc-changed-by-job-from: %s') and requests '%s', but '%s' is '%s'.\nSet '%s' to '%s' and run the deployment again." $name (index $annotations "pvc-changed-by-job-from") $actual $ctx.path $ctx.size $ctx.path $actual) -}}
+      {{- if ne $actual (toString $ctx.size) -}}
+        {{- fail (printf "PVC %s size after resize job is %s but %s is %s" $name $actual $ctx.path $ctx.size) -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
