@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM golang:1.27.1-alpine3.24 as builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25 as builder
 ARG BUILDPLATFORM
 ARG TARGETOS
 ARG TARGETARCH
@@ -52,7 +52,7 @@ RUN set -x \
         --no-check-certificate \
         -nv \
         -O /usr/bin/kubectl \
-        "https://dl.k8s.io/v1.35.1/bin/linux/${TARGETARCH}/kubectl" \
+        "https://dl.k8s.io/v1.35.12/bin/linux/${TARGETARCH}/kubectl" \
     && chmod +x /usr/bin/kubectl
 
 #Download jq
