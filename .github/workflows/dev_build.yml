@@ -3,26 +3,6 @@ run-name: "Dev image for ${{ github.event.repository.name }}: ${{ github.run_num
 on:
   release:
     types: [created]
-  push:
-    branches:
-      - "**"
-    paths-ignore:
-      - "docs/**"
-      - "CODE-OF-CONDUCT.md"
-      - "CONTRIBUTING.md"
-      - "LICENSE"
-      - "README.md"
-      - "SECURITY.md"
-  pull_request:
-    branches:
-      - "**"
-    paths-ignore:
-      - "docs/**"
-      - "CODE-OF-CONDUCT.md"
-      - "CONTRIBUTING.md"
-      - "LICENSE"
-      - "README.md"
-      - "SECURITY.md"
   workflow_dispatch:
     inputs:
       tags:
