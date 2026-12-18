@@ -1,4 +1,5 @@
 {{- if and .Values.curator.enabled (or (not .Values.opensearch.snapshots.enabled) .Values.opensearch.snapshots.s3.enabled) (not .Values.curator.storage.persistentVolumeClaim) }}
+{{- $_ := include "opensearch.pvcResizerGuard" (dict "root" . "pvc" (printf "pvc-%s-curator" (include "opensearch.fullname" .)) "size" (.Values.curator.storage.size | default "1Gi") "path" "curator.storage.size") }}
 kind: PersistentVolumeClaim
 apiVersion: v1
 metadata:

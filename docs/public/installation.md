@@ -575,6 +575,41 @@ If you have already changed the Helm values (or the PVC spec) to a smaller size 
    `spec.resources.requests.storage` and ensuring the Persistent Volume capacity is unchanged can recover the
    state. Do not reduce the actual volume capacity on the storage backend.
 
+**Persistent Volume replacement by an external PVC resizer job**
+
+An external PVC resizer job can replace OpenSearch PVCs with a new size, larger or smaller. The job records the
+previous size in the `pvc-changed-by-job-from` annotation of each replaced PVC and leaves the OpenSearch
+StatefulSets and Deployments scaled to 0. The rolling update deployment that follows brings the pods back.
+
+The deployment must be run with the persistence size parameters already set to the new size. To protect against a stale
+value, the Helm chart looks up the PVCs of the release namespace while rendering. If a PVC has the
+`pvc-changed-by-job-from` annotation and its `spec.resources.requests.storage` differs from the size in the chart
+values, the render fails and nothing is changed in the cluster:
+
+```text
+Error: PVC <pvc-name> size after resize job is <actual-size> but <parameter> is <chart-size>
+```
+
+The check covers the following PVCs and parameters:
+
+| PVC                                          | Parameter                           |
+|----------------------------------------------|-------------------------------------|
+| `pvc-<master-statefulset>-<n>`               | `opensearch.master.persistence.size`  |
+| `pvc-<release-fullname>-data-<n>`            | `opensearch.data.persistence.size`    |
+| `pvc-<release-fullname>-arbiter-<n>`         | `opensearch.arbiter.persistence.size` |
+| `pvc-<release-fullname>-snapshots`           | `opensearch.snapshots.size`           |
+| `pvc-<release-fullname>-curator`             | `curator.storage.size`                |
+
+Sizes are compared as strings, so storage sizes must be specified in `Gi` (for example, `5Gi`). The check is skipped when OpenSearch is
+external, persistence is disabled, an existing claim is used, or the chart is rendered without cluster access
+(`helm template` or a client-side `--dry-run`). The deployer needs permission to list PVCs in the release namespace.
+
+To fix the error, set the parameter named in the message to the size of the PVC and run the deployment again.
+
+After the deployment succeeds, the operator removes the `pvc-changed-by-job-from` annotation from these PVCs
+(including while the StatefulSets are still scaled to 0) and keeps their other annotations. The operator does not
+compare sizes itself: a size mismatch is rejected earlier, when the chart is rendered.
+
 According to the specified parameters, the `Pod Scheduler` distributes pods to the necessary Kubernetes nodes. For more information, refer to [Pod Scheduler](#pod-scheduler) section.
 
 ### Installation Modes
