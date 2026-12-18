@@ -58,15 +58,26 @@ Monorepo. `go.mod` files live under `operator/`, `dbaas-adapter/` and
 
 ## Prohibited Actions
 
-- Do not edit generated files by hand (`operator/api/v1/zz_generated.deepcopy.go`,
-  CRDs in `operator/config/crd/bases` and `config/crd/old`); regenerate them
-  with `make generate` and `make manifests`.
-- Do not change `crds/crd.yaml` in the chart other than by syncing it from
-  the `make manifests` output.
-- Do not remove, rename or change the shape of existing CRD fields or Helm
-  values, and do not change their defaults in a breaking way.
-- Do not add a new CRD API version without explicit user approval.
-- Do not commit secrets, credentials or kubeconfigs.
+Do not run the following unless the user explicitly asks for it:
+
+- `git commit`, `git push`, `git rebase`, `git reset --hard`, force pushes, or
+  any command that rewrites history or changes remote branches and PRs.
+- `kubectl`, `oc` or `helm install|upgrade|uninstall|rollback` against a
+  cluster, or any command that reads or uses a kubeconfig (`--kubeconfig`,
+  `KUBECONFIG`, `~/.kube/config`).
+- `make install`, `make uninstall`, `make deploy`, `make undeploy` and
+  `make run` in `operator/` — they act on the cluster from `~/.kube/config`.
+- `make docker-push`, `make bundle-push`, `make catalog-push`, `docker push`
+  or any other push to a container registry.
+- `robot` suites or any `curl`/client calls against a deployed OpenSearch,
+  Consul, S3 or other real environment.
+- Commands that print or export secrets and credentials (e.g. `kubectl get
+  secret -o yaml`, decoding secret values), or that write them into files
+  that may be committed.
+
+Use only local checks that need no environment (`go test`, `make unit-test`,
+Python `unittest`, `docker build`, `helm template`). If a check needs a
+cluster, say so and leave it to the user or CI.
 
 ## Compatibility Rules
 
@@ -74,19 +85,23 @@ All changes MUST be backward compatible.
 
 ### CRDs
 
-- Add new functionality through new optional fields. Do not change the
-  semantics or shape of existing fields.
+- Add new functionality through new optional fields. Do not remove, rename
+  or change the semantics or shape of existing fields.
 - If a breaking change is unavoidable, stop and ask the user for explicit
   approval before adding a new API version.
-- After editing anything under `operator/api/`, run `make generate` and
-  `make manifests`, and sync the chart CRD in
-  `operator/charts/helm/opensearch-service/crds/crd.yaml`. Use the dev-kit if
-  `operator-sdk` is not installed locally (see below).
+- Do not edit generated files by hand (`operator/api/v1/zz_generated.deepcopy.go`,
+  CRDs in `operator/config/crd/bases` and `config/crd/old`). After editing
+  anything under `operator/api/`, run `make generate` and `make manifests`,
+  and sync the chart CRD in
+  `operator/charts/helm/opensearch-service/crds/crd.yaml` from that output
+  (never edit it otherwise). Use the dev-kit if `operator-sdk` is not
+  installed locally (see below).
 
 ### Helm Charts
 
 - Every new parameter MUST have a sensible default; never break existing
-  values files.
+  values files. Do not remove, rename or change the shape of existing
+  values, and do not change their defaults in a breaking way.
 - Document every new parameter in `docs/public/installation.md` and keep
   `values.schema.json` in sync (`operator/dev-kit/make_json_schema.sh`).
 - Reuse shared templates in `templates/_helpers.tpl` for labels,
