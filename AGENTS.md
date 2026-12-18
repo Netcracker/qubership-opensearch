@@ -46,38 +46,38 @@ Monorepo. `go.mod` files live under `operator/`, `dbaas-adapter/` and
 - `/tls-init` — Job image that generates TLS certificates.
 - `/docker-transfer` — `FROM scratch` image used to ship charts and docs.
 - `/integration-tests` — Robot Framework suites at `robot/tests/opensearch/`.
-- `/demo` — Legacy Docker Compose stacks (curator demo, monitoring demo).
-  Not usable for running the integration tests.
+- `/demo` — Legacy Docker Compose demos; not usable for integration tests.
 - `/openspec` — OpenSpec change proposals (`changes/`).
 - `/agent-packages`, `apm.yml` — APM packages for AI agents (the
   `troubleshoot-opensearch` skill).
-- `/docs/public` — User-facing documentation (architecture, installation,
-  troubleshooting, security, TLS, disaster recovery, etc.).
-- `/docs/internal` — Developer documentation (`developing.md`,
-  `operator-guide.md`, `argocd.md`).
+- `/docs/public` — User documentation; `/docs/internal` — developer docs.
+  Operator code layout (controllers, reconcilers, watchers, util) is in
+  [docs/internal/operator-guide.md](docs/internal/operator-guide.md#operator-code-organization).
 - `/operator/Makefile` — Drives operator codegen and tests (`make generate`,
   `make manifests`, `make unit-test`).
 
-## Operator Code Organization
+## Prohibited Actions
 
-- `operator/api/v1` — `OpenSearchService` type. Spec sections:
-  `opensearch`, `externalOpenSearch`, `dashboards`, `monitoring`,
-  `dbaasAdapter`, `elasticsearchDbaasAdapter`, `curator`,
-  `disasterRecovery`.
-- `operator/controllers/opensearchservice_controller.go` — Main controller;
-  dispatches to one reconciler per component.
-- `operator/controllers/<component>_reconciler.go` — Per-component
-  reconciliation logic (`opensearch`, `external_opensearch`, `dashboards`,
-  `monitoring`, `dbaas_adapter`, `elasticsearch_dbaas_adapter`, `curator`,
-  `disaster_recovery`). Shared helpers in `opensearchservice_reconciler.go`
-  and `condition.go`.
-- `operator/controllers/*_watcher.go`, `replication_manager.go` — Background
-  watchers (index settings, slowlog indices, cross-cluster replication).
-- `operator/disasterrecovery/` — DR HTTP server and replication checker.
-- `operator/util/` — REST client, status updater, hashing, env/secret
-  helpers. Operator configuration comes from env vars (`OPENSEARCH_NAME`,
-  `OPENSEARCH_PROTOCOL`, `WATCH_NAMESPACE`, `LOG_LEVEL`, …) read in
-  `main.go` and `util/util.go`.
+Do not run the following unless the user explicitly asks for it:
+
+- `git commit`, `git push`, `git rebase`, `git reset --hard`, force pushes, or
+  any command that rewrites history or changes remote branches and PRs.
+- `kubectl`, `oc` or `helm install|upgrade|uninstall|rollback` against a
+  cluster, or any command that reads or uses a kubeconfig (`--kubeconfig`,
+  `KUBECONFIG`, `~/.kube/config`).
+- `make install`, `make uninstall`, `make deploy`, `make undeploy` and
+  `make run` in `operator/` — they act on the cluster from `~/.kube/config`.
+- `make docker-push`, `make bundle-push`, `make catalog-push`, `docker push`
+  or any other push to a container registry.
+- `robot` suites or any `curl`/client calls against a deployed OpenSearch,
+  Consul, S3 or other real environment.
+- Commands that print or export secrets and credentials (e.g. `kubectl get
+  secret -o yaml`, decoding secret values), or that write them into files
+  that may be committed.
+
+Use only local checks that need no environment (`go test`, `make unit-test`,
+Python `unittest`, `docker build`, `helm template`). If a check needs a
+cluster, say so and leave it to the user or CI.
 
 ## Compatibility Rules
 
@@ -85,32 +85,34 @@ All changes MUST be backward compatible.
 
 ### CRDs
 
-- Add new functionality through new optional fields. Do not change the
-  semantics or shape of existing fields.
+- Add new functionality through new optional fields. Do not remove, rename
+  or change the semantics or shape of existing fields.
 - If a breaking change is unavoidable, stop and ask the user for explicit
   approval before adding a new API version.
-- After editing anything under `operator/api/`, run `make generate` and
-  `make manifests`, and sync the chart CRD in
-  `operator/charts/helm/opensearch-service/crds/crd.yaml`. Use the dev-kit if
-  `operator-sdk` is not installed locally (see below).
+- Do not edit generated files by hand (`operator/api/v1/zz_generated.deepcopy.go`,
+  CRDs in `operator/config/crd/bases` and `config/crd/old`). After editing
+  anything under `operator/api/`, run `make generate` and `make manifests`,
+  and sync the chart CRD in
+  `operator/charts/helm/opensearch-service/crds/crd.yaml` from that output
+  (never edit it otherwise). Use the dev-kit if `operator-sdk` is not
+  installed locally (see below).
 
 ### Helm Charts
 
 - Every new parameter MUST have a sensible default; never break existing
-  values files.
+  values files. Do not remove, rename or change the shape of existing
+  values, and do not change their defaults in a breaking way.
 - Document every new parameter in `docs/public/installation.md` and keep
   `values.schema.json` in sync (`operator/dev-kit/make_json_schema.sh`).
-- Reuse shared templates in `templates/_helpers.tpl` for labels, images
-  and security contexts.
+- Reuse shared templates in `templates/_helpers.tpl` for labels,
+  annotations, images and security contexts.
 - Every change must be tested with `helm template` (e.g. with the chart's
   `example.yaml` or `external.yaml` values files).
 
 ## Dev-Kit (Operator Code Generation)
 
-Use the dev-kit when `operator-sdk` is not installed locally. It runs
-`operator-sdk:v1.42` in Docker with `operator/` mounted as the working
-directory (`/opensearch-service-operator`). `terminal.sh` uses `winpty`
-(Git Bash on Windows).
+Use when `operator-sdk` is not installed: runs `operator-sdk:v1.42` in Docker
+with `operator/` mounted at `/opensearch-service-operator` (uses `winpty`).
 
 ```sh
 cd operator/dev-kit
@@ -122,13 +124,11 @@ make unit-test       # Run operator unit tests (go test -tags unit)
 
 ## Integration Tests
 
-Robot Framework suites at `integration-tests/robot/tests/opensearch/`
-(`smoke`, `authentication`, `backup`, `dbaas`, `ha`, `prometheus`,
-`image_tests`, tagged `opensearch_images`). They run against a deployed
-OpenSearch in Kubernetes: the chart deploys them as a pod
-(`templates/integration-tests`) that runs the tags from the
-`integrationTests.tags` value (default `smoke`), and CI runs them via
-`.github/workflows/run_tests.yaml` (Netcracker/qubership-test-pipelines).
+Suites at `integration-tests/robot/tests/opensearch/` (`smoke`,
+`authentication`, `backup`, `dbaas`, `ha`, `prometheus`, `image_tests` tagged
+`opensearch_images`) run against a deployed OpenSearch: the chart runs them
+as a pod with tags from `integrationTests.tags` (default `smoke`); CI uses
+`.github/workflows/run_tests.yaml`.
 
 ### Mandatory – every change must be tested
 
@@ -162,6 +162,4 @@ run in CI — run them locally (dependencies: `monitoring/docker/config/requirem
 `curator/opensearch_indices_cleaner/docker/requirements.txt`, and the pip
 packages pinned in `curator/docker/backup-docker/Dockerfile`).
 
-See the "Integration Tests" section of
-[docs/public/installation.md](docs/public/installation.md#integration-tests)
-for parameters, tags and deployment.
+Parameters, tags and deployment: [docs/public/installation.md](docs/public/installation.md#integration-tests).
