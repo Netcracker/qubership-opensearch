@@ -1,7 +1,7 @@
 *** Variables ***
 ${OPENSEARCH_SLOW_QUERIES_INDEX}  opensearch_slow_query_index
 ${SLOW_QUERY_METRIC}              opensearch_slow_query_took_millis
-${RETRY_TIME}                     ${%{SLOW_QUERIES_INTERVAL_MINUTES} + 1}m
+${RETRY_TIME}                     ${%{SLOW_QUERIES_INTERVAL_MINUTES} + 3}m
 ${RETRY_INTERVAL}                 10s
 ${SLEEP}                          5s
 

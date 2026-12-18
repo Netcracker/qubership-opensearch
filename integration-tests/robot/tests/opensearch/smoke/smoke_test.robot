@@ -12,6 +12,11 @@ Suite Teardown  Delete All Sessions
 Prepare
     Prepare OpenSearch
 
+Delete Index And Check Status
+    [Arguments]  ${name}
+    ${response}=  Delete OpenSearch Index  ${name}
+    Should Be Equal As Strings  ${response.status_code}  200
+
 *** Test Cases ***
 Create Index
     [Tags]  smoke  index  create_index
@@ -52,5 +57,6 @@ Delete Document
 
 Delete Index
     [Tags]  smoke  index  delete_index
-    ${response}=  Delete OpenSearch Index  ${SMOKE_TEST_INDEX_NAME}
-    Should Be Equal As Strings  ${response.status_code}  200
+    # Deletion can fail if a backup snapshot of the index is in progress
+    Wait Until Keyword Succeeds  5x  ${SLEEP_TIME}
+    ...  Delete Index And Check Status  ${SMOKE_TEST_INDEX_NAME}
