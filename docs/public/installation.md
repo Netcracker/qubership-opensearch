@@ -1339,7 +1339,7 @@ This section lists the configurable parameters of the OpenSearch chart and their
 | MONITORING_ENABLED                     | boolean | no        | `true`             | Specifies whether OpenSearch Monitoring component is to be deployed or not.                                                             |
 | PRODUCTION_MODE                        | boolean | no        | `false`            | Whether OpenSearch client ingress is to be enabled.                                                                                     |
 | SERVER_HOSTNAME                        | string  | no        | `""`               | This parameter specifies OpenSearch client ingress host.                                                                                |
-| INFRA_OPENSEARCH_FS_GROUP              | string  | no        | `""`               | This parameter specifies fs group for OpenSearch curator.                                                                               |
+| INFRA_OPENSEARCH_FS_GROUP              | integer | no        |                    | This parameter specifies fs group for OpenSearch curator.                                                                               |
 | INFRA_RESTRICTED_ENVIRONMENT           | boolean | no        | `false`            | Specifies whether the OpenSearch service is to be deployed in restricted environment.                                                   |
 | GATEWAY_SYSTEM_TYPE                    | string  | no        | `"legacy-ingress"` | Identifies whether to deploy HTTPRoute or Ingress resources, or both.                                                                   |
 
