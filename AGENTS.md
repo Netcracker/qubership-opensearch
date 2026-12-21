@@ -60,24 +60,18 @@ Monorepo. `go.mod` files live under `operator/`, `dbaas-adapter/` and
 
 Do not run the following unless the user explicitly asks for it:
 
-- `git commit`, `git push`, `git rebase`, `git reset --hard`, force pushes, or
-  any command that rewrites history or changes remote branches and PRs.
-- `kubectl`, `oc` or `helm install|upgrade|uninstall|rollback` against a
-  cluster, or any command that reads or uses a kubeconfig (`--kubeconfig`,
-  `KUBECONFIG`, `~/.kube/config`).
-- `make install`, `make uninstall`, `make deploy`, `make undeploy` and
-  `make run` in `operator/` — they act on the cluster from `~/.kube/config`.
-- `make docker-push`, `make bundle-push`, `make catalog-push`, `docker push`
-  or any other push to a container registry.
-- `robot` suites or any `curl`/client calls against a deployed OpenSearch,
-  Consul, S3 or other real environment.
-- Commands that print or export secrets and credentials (e.g. `kubectl get
-  secret -o yaml`, decoding secret values), or that write them into files
-  that may be committed.
+- `git commit|push|rebase|reset --hard`, force pushes, or other history or
+  remote branch/PR changes.
+- `kubectl`, `oc`, `helm install|upgrade|uninstall|rollback`, or anything
+  that uses a kubeconfig; `make install|uninstall|deploy|undeploy|run` in
+  `operator/` (they act on the cluster from `~/.kube/config`).
+- `docker push` and `make docker-push|bundle-push|catalog-push`.
+- `robot` or any client call against a deployed OpenSearch, Consul, S3 or
+  other real environment.
+- Commands that print secrets or write them into files that may be committed.
 
-Use only local checks that need no environment (`go test`, `make unit-test`,
-Python `unittest`, `docker build`, `helm template`). If a check needs a
-cluster, say so and leave it to the user or CI.
+Agents run only local checks (`go test`, `make unit-test`, Python `unittest`,
+`docker build`, `helm template`); Robot suites are run by a human or by CI.
 
 ## Compatibility Rules
 
@@ -94,8 +88,8 @@ All changes MUST be backward compatible.
   anything under `operator/api/`, run `make generate` and `make manifests`,
   and sync the chart CRD in
   `operator/charts/helm/opensearch-service/crds/crd.yaml` from that output
-  (never edit it otherwise). Use the dev-kit if `operator-sdk` is not
-  installed locally (see below).
+  (never edit it otherwise). Without local `operator-sdk`, use the dev-kit:
+  [docs/internal/developing.md](docs/internal/developing.md#dev-kit).
 
 ### Helm Charts
 
@@ -109,26 +103,14 @@ All changes MUST be backward compatible.
 - Every change must be tested with `helm template` (e.g. with the chart's
   `example.yaml` or `external.yaml` values files).
 
-## Dev-Kit (Operator Code Generation)
-
-Use when `operator-sdk` is not installed: runs `operator-sdk:v1.42` in Docker
-with `operator/` mounted at `/opensearch-service-operator` (uses `winpty`).
-
-```sh
-cd operator/dev-kit
-./terminal.sh        # Builds and enters the operator-sdk container
-make generate        # Regenerate DeepCopy code from operator/api/
-make manifests       # Regenerate CRDs in config/crd/bases
-make unit-test       # Run operator unit tests (go test -tags unit)
-```
-
 ## Integration Tests
 
-Suites at `integration-tests/robot/tests/opensearch/` (`smoke`,
-`authentication`, `backup`, `dbaas`, `ha`, `prometheus`, `image_tests` tagged
-`opensearch_images`) run against a deployed OpenSearch: the chart runs them
-as a pod with tags from `integrationTests.tags` (default `smoke`); CI uses
-`.github/workflows/run_tests.yaml`.
+Robot Framework suites at `integration-tests/robot/tests/opensearch/`
+(`smoke`, `authentication`, `backup`, `dbaas`, `ha`, `prometheus`,
+`image_tests` tagged `opensearch_images`). No local stack exists (`demo/` is
+legacy): they need a deployed OpenSearch and Kubernetes API (`PlatformLibrary`).
+The chart runs them as a pod (`integrationTests.tags`, default `smoke`); CI
+uses `.github/workflows/run_tests.yaml`.
 
 ### Mandatory – every change must be tested
 
@@ -144,8 +126,12 @@ as a pod with tags from `integrationTests.tags` (default `smoke`); CI uses
 - Any functional feature of components that can be tested without redeploy
   must be covered with Robot Framework tests.
 - Before submitting any change to `curator`, `dbaas-adapter` or
-  `integration-tests` folders, run **at minimum** the `smoke`, `backup` and
-  `dbaas` tagged suites.
+  `integration-tests` folders, the `smoke`, `backup` and `dbaas` suites must
+  pass **at minimum**. A human or CI runs them (`robot -i
+  smokeORbackupORdbaas ./tests` in the integration-tests pod, from
+  `${ROBOT_HOME}`); an agent updates the tests and reports the run as pending.
+
+Local checks (agents run these):
 
 ```sh
 cd operator && make unit-test          # tests need -tags unit; plain go test ./... runs none
@@ -153,13 +139,11 @@ cd dbaas-adapter && go test ./...
 cd monitoring/exec-scripts && python -m unittest discover -p "test_*.py"
 cd curator/docker/backup-docker/scripts && python -m unittest curator_tests
 cd curator/opensearch_indices_cleaner/scripts && python -m unittest indices_cleaner_tests
-robot -i smokeORbackupORdbaas ./tests   # inside the integration-tests pod, from ${ROBOT_HOME}
 ```
 
-Go unit tests also run during `docker build` of the operator and
-dbaas-adapter images, so they are checked in CI. Python unit tests are not
-run in CI — run them locally (dependencies: `monitoring/docker/config/requirements.txt`,
+Python unit tests are not run in CI (Go tests run in the operator and
+dbaas-adapter `docker build`). Dependencies: `monitoring/docker/config/requirements.txt`,
 `curator/opensearch_indices_cleaner/docker/requirements.txt`, and the pip
-packages pinned in `curator/docker/backup-docker/Dockerfile`).
+packages pinned in `curator/docker/backup-docker/Dockerfile`.
 
 Parameters, tags and deployment: [docs/public/installation.md](docs/public/installation.md#integration-tests).

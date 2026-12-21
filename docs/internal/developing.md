@@ -13,11 +13,15 @@ The `terminal.sh` file runs docker-compose with operator-framework image and mou
 
 In the running terminal the developer can go to `opensearch-service-operator` directory and work with it.
 
-For example, to re-generate code and CRDs need to run the following commands:
+Use it when `operator-sdk` is not installed locally: it runs `operator-sdk:v1.42` in Docker with `operator/`
+mounted at `/opensearch-service-operator` (uses `winpty` on Windows).
 
 ```sh
-make generate
-make manifests
+cd operator/dev-kit
+./terminal.sh        # Builds and enters the operator-sdk container
+make generate        # Regenerate DeepCopy code from operator/api/
+make manifests       # Regenerate CRDs in config/crd/bases
+make unit-test       # Run operator unit tests (go test -tags unit)
 ```
 
 More information can be found in [Operator guide](/docs/internal/operator-guide.md).
