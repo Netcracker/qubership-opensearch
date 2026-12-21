@@ -18,7 +18,6 @@ import (
 	"fmt"
 	"github.com/Netcracker/dbaas-opensearch-adapter/common"
 	"github.com/stretchr/testify/assert"
-	"strings"
 	"testing"
 )
 
@@ -33,7 +32,6 @@ func TestGetRoleWithAdminPermission(t *testing.T) {
 	name := fmt.Sprintf(common.RoleNamePattern, AdminRoleType)
 	clusterPermissions := []string{
 		ClusterReadWritePermissions,
-		strings.ToUpper(ClusterReadWritePermissions),
 		ClusterManageIndexTemplatesPermissions,
 		ClusterManageTemplatePermissions,
 		ClusterManageIndexTemplatePermissions,
@@ -41,7 +39,6 @@ func TestGetRoleWithAdminPermission(t *testing.T) {
 	}
 	indexPermissions := []string{
 		IndicesAllActionPermission,
-		strings.ToUpper(IndicesAllActionPermission),
 	}
 	indexGlobalPermissions := []string{
 		ClusterManageIndexTemplatePermissions,
@@ -68,12 +65,10 @@ func TestGetRoleWithDMLPermission(t *testing.T) {
 	name := fmt.Sprintf(common.RoleNamePattern, DmlRoleType)
 	clusterPermissions := []string{
 		ClusterReadWritePermissions,
-		strings.ToUpper(ClusterReadWritePermissions),
 		ClusterMonitorStatePermission,
 	}
 	indexPermissions := []string{
 		IndicesDMLActionPermission,
-		strings.ToUpper(IndicesDMLActionPermission),
 		IndicesMappingPutPermission,
 	}
 	role, err := baseProvider.GetRole(name)
@@ -96,7 +91,6 @@ func TestGetRoleWithReadOnlyPermission(t *testing.T) {
 	}
 	indexPermissions := []string{
 		IndicesROActionPermission,
-		strings.ToUpper(IndicesROActionPermission),
 	}
 	role, err := baseProvider.GetRole(name)
 	assert.Empty(t, err)

@@ -1,4 +1,5 @@
 - [Introduction](#introduction)
+- [Operator Code Organization](#operator-code-organization)
 - [Custom Resource Definition Versioning](#custom-resource-definition-versioning)
 - [Build Custom Docker Image for Operator SDK](#build-custom-docker-image-for-operator-sdk)
 - [Useful Operator Commands](#useful-operator-commands)
@@ -8,6 +9,27 @@
 # Introduction
 
 This guide provides the necessary information for the OpenSearch service development.
+
+# Operator Code Organization
+
+- `operator/api/v1` — `OpenSearchService` type. Spec sections:
+  `opensearch`, `externalOpenSearch`, `dashboards`, `monitoring`,
+  `dbaasAdapter`, `elasticsearchDbaasAdapter`, `curator`,
+  `disasterRecovery`.
+- `operator/controllers/opensearchservice_controller.go` — Main controller;
+  dispatches to one reconciler per component.
+- `operator/controllers/<component>_reconciler.go` — Per-component
+  reconciliation logic (`opensearch`, `external_opensearch`, `dashboards`,
+  `monitoring`, `dbaas_adapter`, `elasticsearch_dbaas_adapter`, `curator`,
+  `disaster_recovery`). Shared helpers in `opensearchservice_reconciler.go`
+  and `condition.go`.
+- `operator/controllers/*_watcher.go`, `replication_manager.go` — Background
+  watchers (index settings, slowlog indices, cross-cluster replication).
+- `operator/disasterrecovery/` — DR HTTP server and replication checker.
+- `operator/util/` — REST client, status updater, hashing, env/secret
+  helpers. Operator configuration comes from env vars (`OPENSEARCH_NAME`,
+  `OPENSEARCH_PROTOCOL`, `WATCH_NAMESPACE`, `LOG_LEVEL`, …) read in
+  `main.go` and `util/util.go`.
 
 # Custom Resource Definition Versioning
 

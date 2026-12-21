@@ -102,11 +102,9 @@ func (bp BaseProvider) CreateRoleWithISMPermissions() error {
 func (bp BaseProvider) CreateRoleWithAdminPermissions() error {
 	indexPermissions := []string{
 		IndicesAllActionPermission,
-		strings.ToUpper(IndicesAllActionPermission),
 	}
 	clusterPermissions := []string{
 		ClusterReadWritePermissions,
-		strings.ToUpper(ClusterReadWritePermissions),
 		ClusterMonitorMainPermission,
 		ClusterMonitorHealthPermission,
 		ClusterMonitorTaskPermissions,
@@ -129,17 +127,12 @@ func (bp BaseProvider) CreateRoleWithAdminPermissions() error {
 func (bp BaseProvider) CreateRoleWithDMLPermissions() error {
 	indexPermissions := []string{
 		IndicesDMLActionPermission,
-		strings.ToUpper(IndicesDMLActionPermission),
 		IndicesMappingPutPermission,
-		strings.ToUpper(IndicesMappingPutPermission),
 		IndicesExistPermission,
-		strings.ToUpper(IndicesExistPermission),
 		IndicesGetPermission,
-		strings.ToUpper(IndicesGetPermission),
 	}
 	clusterPermissions := []string{
 		ClusterReadWritePermissions,
-		strings.ToUpper(ClusterReadWritePermissions),
 		ClusterScrollClearPermission,
 		ClusterMonitorTaskGetPermission,
 		ClusterMonitorStatePermission,
@@ -153,13 +146,9 @@ func (bp BaseProvider) CreateRoleWithReadOnlyPermissions() error {
 		IndicesROActionPermission,
 		IndicesExistPermission,
 		IndicesGetPermission,
-		strings.ToUpper(IndicesROActionPermission),
-		strings.ToUpper(IndicesExistPermission),
-		strings.ToUpper(IndicesGetPermission),
 	}
 	clusterPermissions := []string{
 		ClusterReadOnlyPermissions,
-		strings.ToUpper(ClusterReadOnlyPermissions),
 		ClusterScrollClearPermission,
 		ClusterMonitorStatePermission,
 		ClusterMonitorMainPermission,

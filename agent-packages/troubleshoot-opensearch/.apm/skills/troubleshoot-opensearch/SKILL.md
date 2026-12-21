@@ -194,6 +194,7 @@ Steps:
 | Microservice cannot log in; `500`/`401` | `Authorization to Opensearch has been failed` | `## OpenSearch Clients Fail with Authentication Error` | - |
 | DBaaS adapter down; cannot create databases | Adapter `DOWN`/`WARNING`; `OpenSearchDBaaSIsDownAlert` | `## DBaaS Adapter.DBaaS Adapter Status Is Down/Warning` | - |
 | DBaaS adapter up but reports a problem | Adapter `PROBLEM` | `## DBaaS Adapter.DBaaS Adapter Status Is Problem` | - |
+| Declarative DBaaS registration: `PhysicalDatabase` CR not registered or `Degraded` | CR conditions `BackingOff`, `AdapterError`, `AggregatorError`; deploy health `Degraded` | `## Declarative DBaaS Registration Issues` | - |
 | Standby unhealthy after DR switchover | DR health `DEGRADED` | `## OpenSearch Disaster Recovery Health Has Status "DEGRADED"` | - |
 | One index never replicates to standby | `ResourceAlreadyExistsException: task with id {replication:index:...}` | `## ResourceAlreadyExistsException: task with ID {replication:index:test_index} already exist` | - |
 | Standby missing data, no errors | Replication `PAUSED`/`AutoPaused` | `## Index Is Not Replicated To Standby Side Without Any Errors` | - |
