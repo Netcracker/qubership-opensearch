@@ -12,7 +12,6 @@ RUN set -x \
     && apk add --upgrade --no-cache build-base binutils apk-tools \
     && pip3 install --upgrade pip setuptools \
     && pip3 install -r ${ELASTICSEARCH_INDICES_CLEANER_HOME}/requirements.txt \
-    && pip3 install --upgrade urllib3 \
     && rm -rf /var/cache/apk/*
 
 # Upgrade all tools to avoid vulnerabilities

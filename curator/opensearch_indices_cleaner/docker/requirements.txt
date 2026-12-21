@@ -3,3 +3,4 @@ boto3==1.43.104
 curator-opensearch==0.0.13
 opensearch-py==3.0.0
 schedule==1.2.2
+urllib3>=1.26.20,<2
