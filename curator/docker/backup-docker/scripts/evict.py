@@ -22,12 +22,12 @@ import utils
 
 SNAPSHOT_REPOSITORY_NAME = os.environ.get('SNAPSHOT_REPOSITORY_NAME')
 
-
 loggingLevel = logging.INFO
 logging.basicConfig(level=loggingLevel,
                     format='[%(asctime)s,%(msecs)03d][%(levelname)s][category=Evict] %(message)s',
                     datefmt='%Y-%m-%dT%H:%M:%S')
 logging.getLogger('curator').setLevel(loggingLevel)
+
 
 class Evict:
 
@@ -41,25 +41,24 @@ class Evict:
     snapshot_list.filter_by_regex(kind="regex", value=snapshot_name, exclude=False)
     matched = list(getattr(snapshot_list, 'snapshots', []) or [])
 
+    if not matched:
+      logging.warning('OpenSearch snapshot %s does not exist in repository %s',
+                      snapshot_name, SNAPSHOT_REPOSITORY_NAME)
+    else:
+      logging.info('Deleting snapshots via OpenSearch Curator')
+      delete_action = curator.DeleteSnapshots(slo=snapshot_list, retry_interval=100)
+      try:
+        delete_action.do_action()
+      except Exception:
+        logging.exception('Snapshot delete failed for %s in repository %s',
+                          snapshot_name, SNAPSHOT_REPOSITORY_NAME)
+        raise
+
     try:
       shutil.rmtree(self._storage_folder)
       logging.info('local folder deleted: %s', self._storage_folder)
     except FileNotFoundError:
       logging.info('Directory does not exists or already deleted')
-
-    if not matched:
-      logging.warning('OpenSearch snapshot %s does not exist in repository %s',
-                      snapshot_name, SNAPSHOT_REPOSITORY_NAME)
-      return
-
-    logging.info('Deleting snapshots via OpenSearch Curator')
-    delete_action = curator.DeleteSnapshots(slo=snapshot_list)
-    try:
-      delete_action.do_action()
-    except Exception:
-      logging.exception('Snapshot delete failed for %s in repository %s',
-                        snapshot_name, SNAPSHOT_REPOSITORY_NAME)
-      raise
 
 
 if __name__ == "__main__":

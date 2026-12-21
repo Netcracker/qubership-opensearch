@@ -36,9 +36,7 @@ spec:
     compatibilityModeEnabled: {{ .Values.opensearch.compatibilityModeEnabled }}
     rollingUpdate: {{ .Values.opensearch.rollingUpdate }}
     readinessTimeout: {{ .Values.opensearch.readinessTimeout | default "800s" }}
-    {{- if .Values.opensearch.rollingUpdate }}
     statefulSetNames: "{{ trim (include "opensearch.statefulsetNames" .) }}"
-    {{ end }}
     masterStsName: "{{ (include "master-nodes" .) }}"
     imageVariant: "{{ include "opensearch.imageVariant" . }}"
     {{- if .Values.opensearch.snapshots.enabled }}
@@ -81,9 +79,6 @@ spec:
   {{- if (eq (include "monitoring.enabled" .) "true") }}
   monitoring:
     name: {{ template "opensearch.fullname" . }}-monitoring
-    {{- if eq .Values.monitoring.monitoringType "influxdb" }}
-    secretName: {{ template "opensearch.fullname" . }}-monitoring-secret
-    {{- end }}
     {{- if and (not .Values.global.externalOpensearch.enabled) .Values.monitoring.slowQueries.enabled }}
     slowQueries:
       indicesPattern: "{{ .Values.monitoring.slowQueries.indicesPattern | default "*" }}"
