@@ -1,0 +1,93 @@
+name: Build Docker Images
+run-name: "Build images for ${{ github.event.repository.name }}: ${{ github.run_number }} - ${{ github.actor }}"
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore:
+      - "docs/**"
+      - "CODE-OF-CONDUCT.md"
+      - "CONTRIBUTING.md"
+      - "LICENSE"
+      - "README.md"
+      - "SECURITY.md"
+      - "agent-packages/**"
+      - ".agents/**"
+      - ".claude/**"
+      - ".codex/**"
+      - ".cursor/**"
+      - ".github/instructions/**"
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths-ignore:
+      - "docs/**"
+      - "CODE-OF-CONDUCT.md"
+      - "CONTRIBUTING.md"
+      - "LICENSE"
+      - "README.md"
+      - "SECURITY.md"
+      - "agent-packages/**"
+      - ".agents/**"
+      - ".claude/**"
+      - ".codex/**"
+      - ".cursor/**"
+      - ".github/instructions/**"
+  release:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      publish_docker:
+        description: "Publish image to ghcr.io"
+        type: boolean
+        default: true
+        required: false
+      dry-run:
+        description: "Build without publishing"
+        type: boolean
+        default: false
+        required: false
+      tags:
+        description: "Extra tags (comma separated)"
+        type: string
+        default: ""
+        required: false
+      replace-symbol:
+        description: "Symbol to replace '/' in tags"
+        type: string
+        default: "_"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'pull_request' && format('image-pr-{0}', github.ref)
+    || (github.event_name == 'push' && github.ref != 'refs/heads/main' && github.event.deleted != true
+    && format('image-push-{0}', github.ref))
+    || format('image-run-{0}', github.run_id) }}
+  cancel-in-progress: >-
+    ${{ github.event_name == 'pull_request'
+    || (github.event_name == 'push' && github.ref != 'refs/heads/main' && github.event.deleted != true) }}
+
+jobs:
+  prechecks:
+    uses: Netcracker/platform-ci-toolkit/.github/workflows/prechecks.yml@8b8bb45c72c7d42161715648c8c4682506264274 # 0.3.0
+    permissions:
+      contents: read
+    with:
+      skill-paths: agent-packages/troubleshoot-opensearch/.apm/skills
+      helm-template-extra-args: "--api-versions gateway.networking.k8s.io/v1 --api-versions networking.k8s.io/v1/Ingress --api-versions policy/v1/PodDisruptionBudget"
+
+  multiplatform_build:
+    needs: prechecks
+    uses: Netcracker/platform-ci-toolkit/.github/workflows/docker-buildx.yml@fa6db070b85f99a92223b3da4094456919c37ecd
+    permissions:
+      contents: read
+      packages: write
+    with:
+      config-path: .qubership/docker-build-config.cfg
+      publish_docker: ${{ inputs.publish_docker == true }}
+      dry-run: ${{ inputs.dry-run == true }}
+      tags: ${{ inputs.tags || '' }}
+      replace-symbol: ${{ inputs.replace-symbol || '_' }}
