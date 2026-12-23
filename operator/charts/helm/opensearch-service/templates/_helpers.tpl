@@ -1658,27 +1658,24 @@ Mount path for env→file migrated pod secrets (readOnly projected volume).
 {{- end -}}
 
 {{/*
+{{/*
 Fails the render when a PVC changed by the external PVC resizer job (annotation
 'pvc-changed-by-job-from') requests a size that differs from the chart value.
 Sizes are compared as strings (storage is always given in Gi).
 Pure check, takes the already looked-up PVCs.
 Parameters: dict with
   "items" - list of PersistentVolumeClaim objects
-  "match" - regular expression the PVC name must match
   "size"  - size from the chart values
   "path"  - name of the chart parameter holding the size (used in the message)
 */}}
 {{- define "opensearch.pvcResizerGuard.check" -}}
 {{- $ctx := . -}}
 {{- range $pvc := $ctx.items -}}
-  {{- $name := dig "metadata" "name" "" $pvc -}}
-  {{- if regexMatch $ctx.match $name -}}
-    {{- $annotations := dig "metadata" "annotations" (dict) $pvc -}}
-    {{- if hasKey $annotations "pvc-changed-by-job-from" -}}
-      {{- $actual := dig "spec" "resources" "requests" "storage" "" $pvc | toString -}}
-      {{- if ne $actual (toString $ctx.size) -}}
-        {{- fail (printf "PVC %s size after resize job is %s but %s is %s" $name $actual $ctx.path $ctx.size) -}}
-      {{- end -}}
+  {{- $annotations := dig "metadata" "annotations" (dict) $pvc -}}
+  {{- if hasKey $annotations "pvc-changed-by-job-from" -}}
+    {{- $actual := dig "spec" "resources" "requests" "storage" "" $pvc | toString -}}
+    {{- if ne $actual (toString $ctx.size) -}}
+      {{- fail (printf "PVC %s size after resize job is %s but %s is %s" (dig "metadata" "name" "" $pvc) $actual $ctx.path $ctx.size) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
@@ -1686,19 +1683,32 @@ Parameters: dict with
 
 {{/*
 Checks the PVCs of one OpenSearch component against the size from the chart values.
+Only the PVCs of the component are requested, one by one by name, instead of listing all PVCs of the namespace.
 Does nothing when no cluster is reachable (helm template, --dry-run) because lookup returns nothing.
 Parameters: dict with
-  "root" - the root context
-  "sts"  - StatefulSet name: checks PVCs named pvc-<sts>-<ordinal>
-  "pvc"  - exact PVC name (used when "sts" is not set)
-  "size" - size from the chart values
-  "path" - name of the chart parameter holding the size
+  "root"     - the root context
+  "sts"      - StatefulSet name: checks PVCs pvc-<sts>-<ordinal> for ordinals from 0 to "replicas" - 1
+  "replicas" - number of StatefulSet replicas (used together with "sts")
+  "pvc"      - exact PVC name (used when "sts" is not set)
+  "size"     - size from the chart values
+  "path"     - name of the chart parameter holding the size
 */}}
 {{- define "opensearch.pvcResizerGuard" -}}
-{{- $match := printf "^%s$" (regexQuoteMeta (default "" .pvc)) -}}
+{{- $ctx := . -}}
+{{- $names := list -}}
 {{- if .sts -}}
-  {{- $match = printf "^%s-[0-9]+$" (regexQuoteMeta (printf "pvc-%s" .sts)) -}}
+  {{- range $ordinal := until (int (default 0 .replicas)) -}}
+    {{- $names = append $names (printf "pvc-%s-%d" $ctx.sts $ordinal) -}}
+  {{- end -}}
+{{- else if .pvc -}}
+  {{- $names = list .pvc -}}
 {{- end -}}
-{{- $pvcs := lookup "v1" "PersistentVolumeClaim" .root.Release.Namespace "" -}}
-{{- include "opensearch.pvcResizerGuard.check" (dict "items" (default (list) $pvcs.items) "match" $match "size" .size "path" .path) -}}
+{{- $items := list -}}
+{{- range $name := $names -}}
+  {{- $pvc := lookup "v1" "PersistentVolumeClaim" $ctx.root.Release.Namespace $name -}}
+  {{- if $pvc -}}
+    {{- $items = append $items $pvc -}}
+  {{- end -}}
+{{- end -}}
+{{- include "opensearch.pvcResizerGuard.check" (dict "items" $items "size" .size "path" .path) -}}
 {{- end -}}

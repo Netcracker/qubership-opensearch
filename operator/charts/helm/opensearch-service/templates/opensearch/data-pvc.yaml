@@ -5,7 +5,7 @@
 {{- end }}
 {{- $data_fullname := printf "%s-data" (include "opensearch.fullname" .) }}
 {{- $size := .Values.opensearch.data.persistence.size }}
-{{- $_ := include "opensearch.pvcResizerGuard" (dict "root" . "sts" $data_fullname "size" $size "path" "opensearch.data.persistence.size") }}
+{{- $_ := include "opensearch.pvcResizerGuard" (dict "root" . "sts" $data_fullname "replicas" (include "opensearch.data.replicas" .) "size" $size "path" "opensearch.data.persistence.size") }}
 {{- $storage_class := (include "opensearch.data.storageClassName" .) }}
 {{- range $index, $pvName := .Values.opensearch.data.persistence.persistentVolumes }}
 kind: PersistentVolumeClaim

@@ -6,7 +6,7 @@
 {{- $master_fullname := printf "%s" (include "master-nodes" .) }}
 {{- $storage_class := (include "opensearch.master.storageClassName" .) }}
 {{- $size := .Values.opensearch.master.persistence.size }}
-{{- $_ := include "opensearch.pvcResizerGuard" (dict "root" . "sts" $master_fullname "size" $size "path" "opensearch.master.persistence.size") }}
+{{- $_ := include "opensearch.pvcResizerGuard" (dict "root" . "sts" $master_fullname "replicas" (include "opensearch.master.replicas" .) "size" $size "path" "opensearch.master.persistence.size") }}
 {{- range $index, $pvName := .Values.opensearch.master.persistence.persistentVolumes }}
 kind: PersistentVolumeClaim
 apiVersion: v1

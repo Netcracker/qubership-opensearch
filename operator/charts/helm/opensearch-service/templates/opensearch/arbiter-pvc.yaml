@@ -5,7 +5,7 @@
 {{- end }}
 {{- $arbiter_fullname := printf "%s-arbiter" (include "opensearch.fullname" .) }}
 {{- $size := .Values.opensearch.arbiter.persistence.size }}
-{{- $_ := include "opensearch.pvcResizerGuard" (dict "root" . "sts" $arbiter_fullname "size" $size "path" "opensearch.arbiter.persistence.size") }}
+{{- $_ := include "opensearch.pvcResizerGuard" (dict "root" . "sts" $arbiter_fullname "replicas" (include "opensearch.arbiter.replicas" .) "size" $size "path" "opensearch.arbiter.persistence.size") }}
 {{- $storage_class := (include "opensearch.arbiter.storageClassName" .) }}
 {{- range $index, $pvName := .Values.opensearch.arbiter.persistence.persistentVolumes }}
 kind: PersistentVolumeClaim
