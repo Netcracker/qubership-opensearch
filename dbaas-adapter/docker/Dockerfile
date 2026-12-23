@@ -1,8 +1,20 @@
+# Registry and mirror overrides for internal builds. The defaults are the public
+# upstreams, so `docker build .` without arguments is unchanged. The base images
+# resolve through the Docker daemon registry mirror and stay literal here.
+#
+# Internal build example:
+#   docker build \
+#     --build-arg APK_REPO=<mirror>/alpine \
+#     --build-arg GOPROXY=<mirror>/api/go \
+#     -t qubership-opensearch-dbaas-adapter .
+
 # Note: this uses host platform for the build, and we ask go build to target the needed platform, so we do not spend time on qemu emulation when running "go build"
 FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine3.24 as builder
 ARG BUILDPLATFORM
 ARG TARGETOS
 ARG TARGETARCH
+ARG APK_REPO=""
+ARG GOPROXY=https://proxy.golang.org,direct
 
 ENV GOSUMDB=off \
     CGO_ENABLED=0 \
@@ -13,6 +25,13 @@ WORKDIR /workspace
 # Copy the Go Modules manifests
 COPY go.mod go.mod
 COPY go.sum go.sum
+
+RUN set -eu; \
+    if [ -n "$APK_REPO" ]; then \
+      alpine_release="$(cat /etc/alpine-release)"; \
+      apk_mirror="${APK_REPO%/}/v${alpine_release%.*}"; \
+      printf '%s\n' "$apk_mirror/main" "$apk_mirror/community" > /etc/apk/repositories; \
+    fi
 
 RUN apk add --no-cache git
 
