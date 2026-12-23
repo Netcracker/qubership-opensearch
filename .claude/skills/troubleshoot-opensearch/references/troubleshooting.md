@@ -217,6 +217,12 @@
     * [Stack trace](#stack-trace-34)
     * [How to solve](#how-to-solve-36)
     * [Recommendations](#recommendations-34)
+  * [Declarative DBaaS Registration Issues](#declarative-dbaas-registration-issues)
+    * [Description](#description-38)
+    * [Alerts](#alerts-37)
+    * [Stack trace](#stack-trace-35)
+    * [How to solve](#how-to-solve-38)
+    * [Recommendations](#recommendations-36)
 <!-- TOC -->
 
 ## Cluster Health
@@ -1131,6 +1137,11 @@ Not applicable
 
 * DBaaS Adapter cannot be registered in DBaaS Aggregator.
 
+**Note:** This branch applies to legacy self-registration only. When the `PhysicalDatabase` CRD is available and
+declarative registration is used, DBaaS Operator performs the registration, the adapter reports `dbaasAggregatorHealth`
+as `OK`, and registration problems are reported on the `PhysicalDatabase` custom resource. For details, see
+[Declarative DBaaS Registration Issues](#declarative-dbaas-registration-issues).
+
 To ensure this is the case, check the endpoint `<dbaas-opensearch-adapter-route>/health`.
 The following output indicates that there is a problem with registration in DBaaS Aggregator:
 
@@ -1670,3 +1681,172 @@ Error: UPGRADE FAILED: pre-upgrade hooks failed: 1 error occurred:
 Before upgrading OpenSearch from 2.x to 3.x, run the migration tool in **dry-run mode** to identify any 1.x indices that would block the upgrade. 
 Review the dry-run output and plan the migration during a maintenance window.
 See the [Indices Migration](https://github.com/Netcracker/qubership-opensearch/blob/main/docs/public/indices-migration.md) guide for the full procedure.
+
+## Declarative DBaaS Registration Issues
+
+### Description
+
+This section applies when the `PhysicalDatabase` CRD (`dbaas.netcracker.com/v1`) is available in the cluster and
+the DBaaS adapter is enabled (`DBAAS_ENABLED` when `global.cloudIntegrationEnabled` is `true`, otherwise
+`dbaasAdapter.enabled`). In this mode DBaaS Operator registers the physical database using the `<release>-physical-db` `PhysicalDatabase` custom resource, and the OpenSearch DBaaS adapter
+does not register itself. The adapter exposes the authenticated `GET /api/v2/adapter/physical_database` descriptor
+endpoint for DBaaS Operator.
+
+The problems below are reported by the deployer or ArgoCD as the health of the `PhysicalDatabase` custom resource, for
+example `PhysicalDatabase/<release>-physical-db; Health: Degraded`. The DBaaS adapter `/health` endpoint does not show
+them: in declarative mode the adapter reports `dbaasAggregatorHealth` as `OK` even when the physical database is not
+registered yet.
+
+For the declarative registration setup, see
+[Declarative Physical Database Registration](https://github.com/Netcracker/qubership-opensearch/blob/main/docs/public/installation.md#declarative-physical-database-registration).
+
+In the commands below, `<release>` is the Helm release name, `<name>` is the release full name (by default, the release
+name) and `<operator-namespace>` is the namespace where DBaaS Operator is installed.
+
+### Alerts
+
+Not applicable. The problem is reported by the deployer or ArgoCD, not by a Prometheus alert.
+
+### Stack trace
+
+The following Helm error indicates an invalid `API_DBAAS_ADDRESS`:
+
+```text
+API_DBAAS_ADDRESS "<value>" is not a valid aggregator address. Set it to http://<aggregator>.<namespace>:<port> or set dbaasAdapter.declarativeRegistration.operatorNamespace.
+```
+
+The following deployer or ArgoCD message indicates that DBaaS Operator cannot read the adapter credentials:
+
+```text
+get Secret "dbaas-opensearch-adapter-secret": secrets "dbaas-opensearch-adapter-secret" is forbidden:
+User "system:serviceaccount:dbaas:dbaas-operator" cannot get resource "secrets" in API group "" in the namespace "opensearch":
+RBAC: clusterrole.rbac.authorization.k8s.io "dbaas-operator" not found
+```
+
+The following `PhysicalDatabase` health message indicates that the adapter is not reachable:
+
+```text
+Get "http://dbaas-opensearch-adapter.opensearch:8080/api/v2/adapter/physical_database": dial tcp <ip>:8080: connect: connection refused
+```
+
+The following `PhysicalDatabase` health message indicates inconsistent DBaaS Aggregator state:
+
+```text
+JDBC exception executing SQL [ERROR: current transaction is aborted, commands ignored until end of transaction block]
+```
+
+A `PhysicalDatabase` resource that was processed and failed has the following status:
+
+```yaml
+status:
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: AdapterError
+    - type: Stalled
+      status: "False"
+      reason: AdapterError
+      message: Transient error — the controller will retry automatically.
+  phase: BackingOff
+```
+
+### How to solve
+
+**1. The `PhysicalDatabase` CRD is absent**
+
+Check the CRD and the rendered custom resource:
+
+```sh
+kubectl api-resources --api-group=dbaas.netcracker.com
+kubectl -n <namespace> get physicaldatabase <release>-physical-db
+```
+
+If `physicaldatabases` is not listed, install the DBaaS CRD and DBaaS Operator. If the CRD is listed but the custom
+resource is absent, the chart was rendered before the CRD was installed: re-run `helm upgrade` (or refresh and re-sync
+the ArgoCD application). Verify that the DBaaS adapter is enabled (`DBAAS_ENABLED` when `global.cloudIntegrationEnabled`
+is `true`, otherwise `dbaasAdapter.enabled`) and that the adapter deployment has
+`DBAAS_DECLARATIVE_REGISTRATION_ENABLED=true`.
+
+If the CRD is absent during Helm rendering, the adapter falls back to legacy self-registration. That path is active only
+when `dbaasAdapter.registrationEnabled: true`; in this case the physical database is registered directly in DBaaS
+Aggregator and no `PhysicalDatabase` custom resource is created.
+
+**2. `API_DBAAS_ADDRESS` is invalid**
+
+Helm fails to render the release with `API_DBAAS_ADDRESS "<value>" is not a valid aggregator address` when the address
+is empty or has no dot, for example `dbaas-aggregator:8080`.
+
+The chart takes the DBaaS Operator namespace from everything after the first dot of the host name. Other unsuitable
+values do not fail the rendering but produce a wrong namespace, see step 3. For example, `http://dbaas-aggregator.dbaas.svc:8080` gives `dbaas.svc` and `http://10.0.0.5:8080` gives `0.0.5`.
+
+Set `API_DBAAS_ADDRESS` to `<protocol>://<aggregator>.<namespace>:<port>`, for example
+`http://dbaas-aggregator.dbaas:8080`, or set the namespace explicitly:
+
+```yaml
+dbaasAdapter:
+  declarativeRegistration:
+    operatorNamespace: dbaas
+```
+
+The explicit parameter is required when `API_DBAAS_ADDRESS` is not set, for example when
+`global.cloudIntegrationEnabled: false` and only `dbaasAdapter.dbaasAggregatorRegistrationAddress` is configured.
+
+**3. The DBaaS Operator namespace is wrong or the `RoleBinding` does not grant access**
+
+Compare the namespace on the custom resource and in the `RoleBinding` with the actual DBaaS Operator namespace, and
+check the permission:
+
+```sh
+kubectl -n <namespace> get physicaldatabase <release>-physical-db -o jsonpath='{.spec.operatorNamespace}'
+kubectl -n <namespace> get rolebinding dbaas-operator-credentials-reader -o yaml
+kubectl get serviceaccount -A | grep dbaas-operator
+kubectl auth can-i get secrets/dbaas-<name>-adapter-secret \
+  --as=system:serviceaccount:<operator-namespace>:dbaas-operator -n <namespace>
+```
+
+Both namespaces must match the namespace of the `dbaas-operator` ServiceAccount, and `can-i` must return `yes`. The
+`Role` must allow `get` on the adapter secret (`dbaas-<name>-adapter-secret`, for example
+`dbaas-opensearch-adapter-secret`).
+
+If the namespaces do not match, set `dbaasAdapter.declarativeRegistration.operatorNamespace` and re-run `helm upgrade`.
+A wrong namespace binds the `Role` to a ServiceAccount that does not exist, so DBaaS Operator cannot read the adapter
+secret and the custom resource does not become ready.
+
+If the `Role` and `RoleBinding` are missing, declarative registration was not active during Helm rendering. They are
+created only when it is active. Re-run `helm upgrade`. If they are still missing, check the DBaaS adapter enablement, the
+`PhysicalDatabase` CRD and `API_DBAAS_ADDRESS` as described above.
+
+**4. The `PhysicalDatabase` custom resource is stuck or its health is `Degraded`**
+
+Inspect the custom resource:
+
+```sh
+kubectl -n <namespace> describe physicaldatabase <release>-physical-db
+kubectl -n <namespace> get physicaldatabase <release>-physical-db -o yaml
+```
+
+A resource in `phase: BackingOff` with `reason: AdapterError` means that DBaaS Operator cannot read the descriptor from
+the adapter, typically because of `connect: connection refused` or a missing secret while OpenSearch and the adapter are
+still starting. Wait until the OpenSearch cluster is green and the adapter pod is ready; the adapter restarts while
+OpenSearch is not ready, and the controller retries automatically.
+
+A resource with `reason: AggregatorError` and a `JDBC exception executing SQL ... current transaction is aborted`
+message usually means that DBaaS Aggregator contains inconsistent state, for example a `PhysicalDatabase` resource left
+over from a previous installation. Delete the resource with
+`kubectl -n <namespace> delete physicaldatabase <release>-physical-db`, make sure that the DBaaS release includes the fix
+for this problem (verified with DBaaS 6.17.0), and re-run `helm upgrade`.
+
+If the resource has no status at all, or `status.observedGeneration` does not match `metadata.generation`, DBaaS Operator
+does not process it. Check the DBaaS Operator logs and the operator namespace as described in step 3.
+
+`Degraded` in the deployer or ArgoCD output is the health of the `PhysicalDatabase` custom resource, not the `/health`
+response of the DBaaS adapter. Resolve the condition reported on the resource (`AdapterError`, `AggregatorError`, or the
+RBAC error from step 3). If the resource is `Ready` but the deployer still reports `Degraded`, the ArgoCD resource
+customization treats `phase: BackingOff` as `Degraded`. Re-sync the application, or update the customization so that
+`BackingOff` is reported as `Progressing`.
+
+### Recommendations
+
+* Install the DBaaS CRD and DBaaS Operator before OpenSearch, and re-run `helm upgrade` if the CRD is installed later.
+* Do not use the `/api/v1/dbaas/adapter/physical_database/force_registration` endpoint in declarative mode. It is not
+  registered and returns `404`.
