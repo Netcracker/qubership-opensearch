@@ -26,6 +26,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Netcracker/dbaas-opensearch-adapter/api"
@@ -40,10 +41,10 @@ import (
 )
 
 var (
-	logger               = common.GetLogger()
-	resourcePrefixAttributeName = "resource_prefix"
-	validate             = validator.New()
-	backupServiceAddress = common.GetEnv("CURATOR_ADDRESS", "")
+	logger                                   = common.GetLogger()
+	resourcePrefixAttributeName              = "resource_prefix"
+	validate                                 = validator.New()
+	backupServiceAddress                     = common.GetEnv("CURATOR_ADDRESS", "")
 	backupServiceUser, backupServicePassword = common.GetCuratorCredentials()
 )
 
@@ -356,7 +357,10 @@ func (bp *BackupProvider) restoreBackupV2WithSkipUsersRecovery(ctx context.Conte
 	databasesResp := make([]dao.LogicalDatabaseRestore, 0, len(restoreRequest.Databases))
 
 	for _, database := range restoreRequest.Databases {
-		newDbName := database.DatabaseName
+		newDbName, err := generateRestoreDatabaseName(database)
+		if err != nil {
+			return nil, false, fmt.Errorf("failed to generate new database name for %s: %w", database.DatabaseName, err)
+		}
 		databases = append(databases, dao.DaemonRestoreMapping{
 			PreviousDatabaseName: database.DatabaseName,
 			DatabaseName:         newDbName,
@@ -419,6 +423,31 @@ func (bp *BackupProvider) restoreBackupV2WithSkipUsersRecovery(ctx context.Conte
 	}
 
 	return restoreResponse, true, nil
+}
+
+// restoreNameMutex guards the database name generation so that names created in
+// rapid succession or by concurrent requests don't collide on the timestamp.
+var restoreNameMutex sync.Mutex
+
+// generateRestoreDatabaseName mirrors the core generateNewDBName logic that the
+// postgres and arango adapters rely on: when an explicit prefix is provided, a
+// new unique suffix is appended to it, otherwise a new name is built from the
+// namespace and microservice names. The original database name is never reused.
+func generateRestoreDatabaseName(database dao.RestoreMapping) (string, error) {
+	restoreNameMutex.Lock()
+	defer restoreNameMutex.Unlock()
+	// Artificial delay to avoid timestamp collision: the name pattern includes
+	// millisecond precision only, same approach as in the core backup service
+	time.Sleep(1 * time.Millisecond)
+
+	if database.Prefix != nil {
+		return core.RegenerateDbName(*database.Prefix, common.DbMaxLength), nil
+	}
+	newDbName, err := core.PrepareDatabaseName(database.Namespace, database.MicroserviceName, common.DbMaxLength)
+	if err != nil {
+		return "", err
+	}
+	return newDbName, nil
 }
 
 func (bp *BackupProvider) TrackRestoreV2Handler() func(w http.ResponseWriter, r *http.Request) {
