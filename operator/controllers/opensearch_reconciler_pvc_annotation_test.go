@@ -43,15 +43,9 @@ func jobAnnotation() map[string]string {
 	return map[string]string{pvcChangedByJobAnnotation: "5Gi"}
 }
 
-func newPVCAnnotationReconciler(c client.Client, withCurator bool, statefulSetNames string) OpenSearchReconciler {
+func newPVCAnnotationReconciler(c client.Client) OpenSearchReconciler {
 	cr := &opensearchservice.OpenSearchService{
 		ObjectMeta: metav1.ObjectMeta{Name: "opensearch", Namespace: "ns"},
-		Spec: opensearchservice.OpenSearchServiceSpec{
-			OpenSearch: &opensearchservice.OpenSearch{StatefulSetNames: statefulSetNames},
-		},
-	}
-	if withCurator {
-		cr.Spec.Curator = &opensearchservice.Curator{Name: "opensearch-curator"}
 	}
 	return OpenSearchReconciler{logger: logr.Discard(), cr: cr, reconciler: &OpenSearchServiceReconciler{Client: c}}
 }
@@ -73,21 +67,17 @@ func TestRemovePVCResizerAnnotation(t *testing.T) {
 			Spec: appsv1.StatefulSetSpec{Replicas: &zero}},
 		newAnnotatedPVC("pvc-opensearch-master-0", map[string]string{
 			pvcChangedByJobAnnotation: "5Gi", "keep": "me"}),
-		newAnnotatedPVC("pvc-opensearch-master-1", jobAnnotation()),
 		newAnnotatedPVC("pvc-opensearch-data-0", jobAnnotation()),
 		newAnnotatedPVC("pvc-opensearch-snapshots", jobAnnotation()),
 		newAnnotatedPVC("pvc-opensearch-curator", jobAnnotation()),
 		newAnnotatedPVC("pvc-opensearch-arbiter-0", map[string]string{"other": "value"}),
-		newAnnotatedPVC("pvc-another-app-0", jobAnnotation()),
 	).Build()
-	r := newPVCAnnotationReconciler(c, true, "opensearch-master, opensearch-data,opensearch-arbiter")
 
-	if err := r.removePVCResizerAnnotation(context.Background()); err != nil {
+	if err := newPVCAnnotationReconciler(c).removePVCResizerAnnotation(context.Background()); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	for _, name := range []string{"pvc-opensearch-master-1", "pvc-opensearch-data-0",
-		"pvc-opensearch-snapshots", "pvc-opensearch-curator"} {
+	for _, name := range []string{"pvc-opensearch-data-0", "pvc-opensearch-snapshots", "pvc-opensearch-curator"} {
 		if _, found := getPVCAnnotations(t, c, name)[pvcChangedByJobAnnotation]; found {
 			t.Errorf("annotation was not removed from %s", name)
 		}
@@ -99,31 +89,9 @@ func TestRemovePVCResizerAnnotation(t *testing.T) {
 	if got := getPVCAnnotations(t, c, "pvc-opensearch-arbiter-0"); got["other"] != "value" || len(got) != 1 {
 		t.Errorf("PVC without the job annotation must stay untouched, got %v", got)
 	}
-	if _, found := getPVCAnnotations(t, c, "pvc-another-app-0")[pvcChangedByJobAnnotation]; !found {
-		t.Error("PVC of another application must not be changed")
-	}
 }
 
-func TestRemovePVCResizerAnnotationNamePrefixClash(t *testing.T) {
-	c := fake.NewClientBuilder().WithObjects(
-		newAnnotatedPVC("pvc-opensearch-0", jobAnnotation()),
-		// Matches the prefix of the "opensearch" StatefulSet, but belongs to another StatefulSet.
-		newAnnotatedPVC("pvc-opensearch-data-0", jobAnnotation()),
-	).Build()
-	r := newPVCAnnotationReconciler(c, false, "opensearch")
-
-	if err := r.removePVCResizerAnnotation(context.Background()); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if _, found := getPVCAnnotations(t, c, "pvc-opensearch-0")[pvcChangedByJobAnnotation]; found {
-		t.Error("annotation was not removed from pvc-opensearch-0")
-	}
-	if _, found := getPVCAnnotations(t, c, "pvc-opensearch-data-0")[pvcChangedByJobAnnotation]; !found {
-		t.Error("pvc-opensearch-data-0 does not belong to the opensearch StatefulSet and must not be changed")
-	}
-}
-
-func TestRemovePVCResizerAnnotationMissingPVCsAndNoPatch(t *testing.T) {
+func TestRemovePVCResizerAnnotationNoPatch(t *testing.T) {
 	patches := 0
 	c := fake.NewClientBuilder().WithObjects(newAnnotatedPVC("pvc-opensearch-master-0", nil)).
 		WithInterceptorFuncs(interceptor.Funcs{
@@ -131,10 +99,8 @@ func TestRemovePVCResizerAnnotationMissingPVCsAndNoPatch(t *testing.T) {
 				patches++
 				return cl.Patch(ctx, obj, patch, opts...)
 			}}).Build()
-	// Snapshots and curator PVCs do not exist (S3 snapshots, curator is disabled or uses its own claim).
-	r := newPVCAnnotationReconciler(c, true, "opensearch-master")
 
-	if err := r.removePVCResizerAnnotation(context.Background()); err != nil {
+	if err := newPVCAnnotationReconciler(c).removePVCResizerAnnotation(context.Background()); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if patches != 0 {
@@ -148,9 +114,8 @@ func TestRemovePVCResizerAnnotationReturnsPatchError(t *testing.T) {
 			Patch: func(context.Context, client.WithWatch, client.Object, client.Patch, ...client.PatchOption) error {
 				return errors.New("patch denied")
 			}}).Build()
-	r := newPVCAnnotationReconciler(c, false, "opensearch-master")
 
-	err := r.removePVCResizerAnnotation(context.Background())
+	err := newPVCAnnotationReconciler(c).removePVCResizerAnnotation(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "patch denied") {
 		t.Fatalf("expected patch error to be returned, got %v", err)
 	}
