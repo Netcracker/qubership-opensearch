@@ -1,10 +1,10 @@
-# Spec Delta
+# rbac-least-privilege Specification
 
 ## Purpose
 
 The opensearch-service Helm chart grants Kubernetes permissions only through explicit resource lists. Roles and the deployment-user permissions in the installation guide stay at least privilege, with no `*` wildcards.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Chart roles contain no wildcard resources
 
@@ -22,12 +22,12 @@ Every `Role` and `ClusterRole` that the `opensearch-service` chart renders SHALL
 
 ### Requirement: Operator role grants only the OpenSearchService permissions it uses
 
-The operator `Role` SHALL grant access to the `netcracker.com` and `qubership.org` groups only through the following rules, which match the operator's kubebuilder RBAC markers: `opensearchservices` with create, get, list, patch, update, watch and delete; `opensearchservices/status` with get, patch and update; `opensearchservices/finalizers` with update.
+The operator `Role` SHALL grant access to the `netcracker.com` group only through the following rules, which match the operator's kubebuilder RBAC markers: `opensearchservices` with create, get, list, patch, update, watch and delete; `opensearchservices/status` with get, patch and update; `opensearchservices/finalizers` with update.
 
 #### Scenario: Operator role rules
 
 - **WHEN** the chart is rendered
-- **THEN** the `<fullname>-service-operator` Role contains exactly those three rules for `netcracker.com` and `qubership.org`, and no other rule for either group
+- **THEN** the `<fullname>-service-operator` Role contains exactly those three `netcracker.com` rules and no other `netcracker.com` rule
 
 #### Scenario: Operator keeps working after install or upgrade
 
@@ -50,12 +50,12 @@ The integration-tests `Role` SHALL NOT grant access to the `netcracker.com` grou
 
 ### Requirement: Installation guide matches the narrowed permissions
 
-The "Deployment Permissions" section of `docs/public/installation.md` SHALL list `opensearchservices`, `opensearchservices/status` and `opensearchservices/finalizers` for `netcracker.com` and `qubership.org` instead of `*`, with verbs that cover everything the operator Role grants.
+The "Deployment Permissions" section of `docs/public/installation.md` SHALL list `opensearchservices`, `opensearchservices/status` and `opensearchservices/finalizers` for `netcracker.com` instead of `*`, with verbs that cover everything the operator Role grants.
 
 #### Scenario: No wildcard in the documented deployment Role
 
 - **WHEN** a reader checks the deployment-user Role in the "Deployment Permissions" section
-- **THEN** the rules for `netcracker.com` and `qubership.org` list the three resources explicitly and does not contain `*` in `resources`
+- **THEN** the `netcracker.com` rules list the three resources explicitly and do not contain `*` in `resources`
 
 #### Scenario: Deployment user can create the operator Role
 
