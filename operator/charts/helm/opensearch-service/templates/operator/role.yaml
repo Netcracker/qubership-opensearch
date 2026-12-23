@@ -7,7 +7,6 @@ metadata:
 rules:
   - apiGroups:
       - netcracker.com
-      - qubership.org
     resources:
       - opensearchservices
     verbs:
@@ -20,7 +19,6 @@ rules:
       - delete
   - apiGroups:
       - netcracker.com
-      - qubership.org
     resources:
       - opensearchservices/status
     verbs:
@@ -29,7 +27,6 @@ rules:
       - update
   - apiGroups:
       - netcracker.com
-      - qubership.org
     resources:
       - opensearchservices/finalizers
     verbs:
