@@ -23,24 +23,24 @@ dashboards:
   # This is useful for mounting certificates for security and for mounting
   # the X-Pack license
   secretMounts: []
-  #    - name: certs
-  #      secretName: dashboard-certs
-  #      path: /usr/share/dashboards/certs
+#    - name: certs
+#      secretName: dashboard-certs
+#      path: /usr/share/dashboards/certs
 
   extraEnvs: []
-  #    - name: "NODE_OPTIONS"
-  #      value: "--max-old-space-size=1800"
+#    - name: "NODE_OPTIONS"
+#      value: "--max-old-space-size=1800"
 
   envFrom: []
 
   extraVolumes: []
-  #    - name: extras
-  #      emptyDir: {}
+#    - name: extras
+#      emptyDir: {}
 
   extraVolumeMounts: []
-  #    - name: extras
-  #      mountPath: /usr/share/extras
-  #      readOnly: true
+#    - name: extras
+#      mountPath: /usr/share/extras
+#      readOnly: true
 
   extraInitContainers: []
 
@@ -56,9 +56,9 @@ dashboards:
         paths:
           - path: /
     tls: []
-  #      - secretName: chart-example-tls
-  #        hosts:
-  #          - chart-example.local
+#      - secretName: chart-example-tls
+#        hosts:
+#          - chart-example.local
   envoyGateway:
     enabled: true
     host: ""
@@ -79,21 +79,21 @@ dashboards:
     httpPortName: http
 
   config: {}
-  #    # Default OpenSearch Dashboards configuration from docker image of Dashboards
-  #    opensearch_dashboards.yml:
-  #      server:
-  #        name: dashboards
-  #        host: 0.0.0.0
-  #        # Dashboards TLS Config (Ensure the cert files are present before enabling SSL)
-  #        ssl:
-  #          enabled: true
-  #          key: /usr/share/opensearch-dashboards/certs/dashboards-key.pem
-  #          certificate: /usr/share/opensearch-dashboards/certs/dashboards-crt.pem
-  #      # Determines how dashboards will verify certificates (needs to be none for default opensearch certificates to work)
-  #      opensearch:
-  #        ssl:
-  #          certificateAuthorities: /usr/share/opensearch-dashboards/certs/dashboards-root-ca.pem
-  #          # if utilizing custom CA certs for connection to opensearch, provide the CA here
+#    # Default OpenSearch Dashboards configuration from docker image of Dashboards
+#    opensearch_dashboards.yml:
+#      server:
+#        name: dashboards
+#        host: 0.0.0.0
+#        # Dashboards TLS Config (Ensure the cert files are present before enabling SSL)
+#        ssl:
+#          enabled: true
+#          key: /usr/share/opensearch-dashboards/certs/dashboards-key.pem
+#          certificate: /usr/share/opensearch-dashboards/certs/dashboards-crt.pem
+#      # Determines how dashboards will verify certificates (needs to be none for default opensearch certificates to work)
+#      opensearch:
+#        ssl:
+#          certificateAuthorities: /usr/share/opensearch-dashboards/certs/dashboards-root-ca.pem
+#          # if utilizing custom CA certs for connection to opensearch, provide the CA here
 
   nodeSelector: {}
 
@@ -111,10 +111,10 @@ dashboards:
   labels: {}
 
   hostAliases: []
-  #    - ip: "127.0.0.1"
-  #      hostnames:
-  #      - "foo.local"
-  #      - "bar.local"
+#    - ip: "127.0.0.1"
+#      hostnames:
+#      - "foo.local"
+#      - "bar.local"
 
   serverHost: "0.0.0.0"
 
@@ -225,15 +225,15 @@ operator:
   tolerations: []
 
   affinity: {}
-  #    podAntiAffinity:
-  #      requiredDuringSchedulingIgnoredDuringExecution:
-  #        - labelSelector:
-  #            matchExpressions:
-  #              - key: component
-  #                operator: In
-  #                values:
-  #                  - opensearch-service-operator
-  #          topologyKey: "kubernetes.io/hostname"
+#    podAntiAffinity:
+#      requiredDuringSchedulingIgnoredDuringExecution:
+#        - labelSelector:
+#            matchExpressions:
+#              - key: component
+#                operator: In
+#                values:
+#                  - opensearch-service-operator
+#          topologyKey: "kubernetes.io/hostname"
 
   # used to assign priority to the OpenSearch Operator pod
   # ref: https://kubernetes.io/docs/concepts/configuration/pod-priority-preemption/
@@ -281,11 +281,11 @@ opensearch:
     config:
       securityConfigSecret: ""
       data: {}
-    #        config.yml: |-
-    #        internal_users.yml: |-
-    #        roles.yml: |-
-    #        rolesMapping.yml: |-
-    #        tenants.yml: |-
+#        config.yml: |-
+#        internal_users.yml: |-
+#        roles.yml: |-
+#        rolesMapping.yml: |-
+#        tenants.yml: |-
     enhancedSecurityPlugin:
       enabled: true
     ldap:
@@ -296,25 +296,25 @@ opensearch:
 
   ## securityContext to apply to the pod. Allows for running as non-root
   securityContextCustom: {}
-  #    fsGroup: 1000
-  #    runAsUser: 1000
-  #    runAsGroup: 1000
+#    fsGroup: 1000
+#    runAsUser: 1000
+#    runAsGroup: 1000
 
   extraEnvs: []
 
   extraInitContainers: []
-  #    - name: do-something
-  #      image: busybox
-  #      command: ['do', 'something']
+#    - name: do-something
+#      image: busybox
+#      command: ['do', 'something']
 
   extraVolumes: []
-  #    - name: extras
-  #      emptyDir: {}
+#    - name: extras
+#      emptyDir: {}
 
   extraVolumeMounts: []
-  #    - name: extras
-  #      mountPath: /usr/share/extras
-  #      readOnly: true
+#    - name: extras
+#      mountPath: /usr/share/extras
+#      readOnly: true
 
   initContainer:
     dockerImage: busybox:1.38.0@sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e
@@ -435,14 +435,14 @@ opensearch:
     priorityClassName: ""
 
     extraInitContainers: []
-    #      - name: do-something
-    #        image: busybox
-    #        command: ['do', 'something']
+#      - name: do-something
+#        image: busybox
+#        command: ['do', 'something']
 
     extraContainers: []
-    #      - name: do-something
-    #        image: busybox
-    #        command: ['do', 'something']
+#      - name: do-something
+#        image: busybox
+#        command: ['do', 'something']
     customLabels: {}
 
   arbiter:
@@ -519,14 +519,14 @@ opensearch:
     priorityClassName: ""
 
     extraInitContainers: []
-    #      - name: do-something
-    #        image: busybox
-    #        command: ['do', 'something']
+#      - name: do-something
+#        image: busybox
+#        command: ['do', 'something']
 
     extraContainers: []
-    #      - name: do-something
-    #        image: busybox
-    #        command: ['do', 'something']
+#      - name: do-something
+#        image: busybox
+#        command: ['do', 'something']
     customLabels: {}
 
   data:
@@ -632,7 +632,7 @@ opensearch:
         # service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
 
         # # Annotation to create internal only ELB
-      # service.beta.kubernetes.io/aws-load-balancer-internal: 0.0.0.0/0
+        # service.beta.kubernetes.io/aws-load-balancer-internal: 0.0.0.0/0
     replicas: 3
     javaOpts: "-Xms512m -Xmx512m"
     ingress:
@@ -885,7 +885,7 @@ podScheduler:
   # ref: https://kubernetes.io/docs/concepts/configuration/pod-priority-preemption/
   priorityClassName: ""
   securityContext: {}
-  #    runAsUser: 1000
+#    runAsUser: 1000
   customLabels: {}
 
 monitoring:
@@ -1198,17 +1198,17 @@ integrationTests:
       cpu: 400m
 
   affinity: {}
-  #    podAffinity:
-  #      preferredDuringSchedulingIgnoredDuringExecution:
-  #        - podAffinityTerm:
-  #            labelSelector:
-  #              matchExpressions:
-  #                - key: component
-  #                  operator: In
-  #                  values:
-  #                    - opensearch
-  #            topologyKey: "kubernetes.io/hostname"
-  #          weight: 100
+#    podAffinity:
+#      preferredDuringSchedulingIgnoredDuringExecution:
+#        - podAffinityTerm:
+#            labelSelector:
+#              matchExpressions:
+#                - key: component
+#                  operator: In
+#                  values:
+#                    - opensearch
+#            topologyKey: "kubernetes.io/hostname"
+#          weight: 100
   customLabels: {}
   securityContext: {}
 
