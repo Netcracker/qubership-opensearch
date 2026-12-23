@@ -1,5 +1,24 @@
+# Package mirror overrides for internal builds. The defaults are the public
+# upstreams, so `docker build .` without arguments is unchanged. The base image
+# resolves through the Docker daemon registry mirror and stays literal here.
+#
+# Internal build example:
+#   docker build \
+#     --build-arg APK_REPO=<mirror>/alpine \
+#     --build-arg PIP_INDEX_URL=<mirror>/api/pypi/simple \
+#     -t qubership-opensearch-integration-tests .
 FROM ghcr.io/netcracker/qubership-docker-integration-tests:0.6.5@sha256:7f4070248d6b76d647dbf07b99a23d17c53786526ca85182d5627c2a0aa50d3e
 USER root
+
+ARG APK_REPO=""
+ARG PIP_INDEX_URL=https://pypi.org/simple
+
+RUN set -eu; \
+    if [ -n "$APK_REPO" ]; then \
+      alpine_release="$(cat /etc/alpine-release)"; \
+      apk_mirror="${APK_REPO%/}/v${alpine_release%.*}"; \
+      printf '%s\n' "$apk_mirror/main" "$apk_mirror/community" > /etc/apk/repositories; \
+    fi
 
 ENV ROBOT_OUTPUT=/opt/robot/output \
     SERVICE_CHECKER_SCRIPT=${ROBOT_HOME}/opensearch_pods_checker.py \

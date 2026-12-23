@@ -1,7 +1,18 @@
+# Registry and mirror overrides for internal builds. The defaults are the public
+# upstreams, so `docker build .` without arguments is unchanged. The base images
+# resolve through the Docker daemon registry mirror and stay literal here.
+#
+# Internal build example:
+#   docker build \
+#     --build-arg APK_REPO=<mirror>/alpine \
+#     --build-arg PIP_INDEX_URL=<mirror>/api/pypi/simple \
+#     --build-arg GOPROXY=<mirror>/api/go \
+#     -t qubership-opensearch-curator .
 FROM --platform=$BUILDPLATFORM golang:1.27.1-alpine3.24 as builder
 ARG BUILDPLATFORM
 ARG TARGETOS
 ARG TARGETARCH
+ARG GOPROXY=https://proxy.golang.org,direct
 
 ENV GOSUMDB=off
 
@@ -19,9 +30,18 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GO111MODULE=on go build 
 FROM ghcr.io/netcracker/qubership-backup-daemon-go:0.1.28
 ARG TARGETOS
 ARG TARGETARCH
+ARG APK_REPO=""
+ARG PIP_INDEX_URL=https://pypi.org/simple
 
 WORKDIR /
 ENV ELASTICSEARCH_CURATOR_HOME=/opt/elasticsearch-curator
+
+RUN set -eu; \
+    if [ -n "$APK_REPO" ]; then \
+      alpine_release="$(cat /etc/alpine-release)"; \
+      apk_mirror="${APK_REPO%/}/v${alpine_release%.*}"; \
+      printf '%s\n' "$apk_mirror/main" "$apk_mirror/community" > /etc/apk/repositories; \
+    fi
 
 COPY curator/backup-daemon.conf /etc/backup-daemon.conf
 COPY curator/docker/backup-docker/scripts ${ELASTICSEARCH_CURATOR_HOME}
