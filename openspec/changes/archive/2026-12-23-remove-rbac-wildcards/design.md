@@ -26,7 +26,6 @@
 2. **Integration tests: remove the `netcracker.com` rule.** The test code never touches the resource, so removal gives least privilege.
 3. **Keep the integration-tests Role.** Deleting the whole Role would break the tests, because the same Role carries the `pods`, `pods/exec`, `statefulsets`, `secrets` and `deployments/status` rules. Only its `netcracker.com` rule is removed.
 4. **Docs: narrow the deployment-user Role with the same verbs.** Keeping the verbs avoids a second behaviour change and satisfies escalation prevention. Subresource verbs may be narrower, but a deployer that holds the full verb set on `opensearchservices` still covers every operator rule.
-5. **List `qubership.org` next to `netcracker.com`.** Added at review request to the operator Role and the installation guide, so that both stay identical. The operator code uses only `netcracker.com`. The integration-tests Role gets neither group.
 
 ## Risks / Trade-offs
 

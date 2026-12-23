@@ -14,8 +14,6 @@
 
 - [x] 3.1 In `docs/public/installation.md`, "Deployment Permissions" (the `netcracker.com` rule near line 270), replace `"*"` with `opensearchservices`, `opensearchservices/status` and `opensearchservices/finalizers`, keeping the same verbs. Verify that the `netcracker.com` rule has no `*` and that its verbs cover every verb of the operator Role in 1.1.
 
-- [x] 3.2 Add `qubership.org` next to `netcracker.com` in the three rules of the operator Role and of the documented deployment Role.
-
 ## 4. Chart verification
 
 - [x] 4.1 Render the chart with default values plus `-f operator/charts/helm/opensearch-service/example.yaml --set opensearch.securityConfig.authc.basic.username=u,opensearch.securityConfig.authc.basic.password=p`, and verify that rendering succeeds and no `Role` or `ClusterRole` rule contains `*`. The only `'*'` left in the output is the security-plugin `index_patterns`, which is not Kubernetes RBAC.
