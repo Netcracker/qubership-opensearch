@@ -2,7 +2,7 @@
 
 ## Why
 
-Ticket: [CPCAP-17942](https://tms.netcracker.com/browse/CPCAP-17942)
+Ticket: CPCAP-17942
 
 Deployment roles in production need explicit permissions. The RBAC wildcard check flags two Roles in `operator/charts/helm/opensearch-service` that grant `resources: ["*"]` under `apiGroups: netcracker.com`. The group has exactly one kind, `OpenSearchService` (plural `opensearchservices`, see `crds/crd.yaml`), so the wildcards grant more than any component needs and can be narrowed without losing access.
 
