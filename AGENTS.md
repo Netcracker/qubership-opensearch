@@ -152,22 +152,16 @@ for parameters, tags and deployment.
 
 Parameters, tags and deployment: [docs/public/installation.md](docs/public/installation.md#integration-tests).
 
-## Helm chart checks
+## Checks before finishing
 
-After changing a Helm chart or its values profiles, run these from the
-repository root:
+Before you report a feature, bug fix, or chart/configuration change as done,
+run the CI pipeline locally from the repository root:
 
-```bash
-helm lint operator/charts/helm/opensearch-service
-
-for chart in operator/charts/helm/opensearch-service; do
-  for profile in "$chart"/value-profiles/*.yaml; do
-    helm template test "$chart" -f "$profile" \
-      --api-versions gateway.networking.k8s.io/v1 \
-      --api-versions networking.k8s.io/v1/Ingress > /dev/null &&
-      echo "PASS $profile" || echo "FAIL $profile"
-  done
-done
+```sh
+act
 ```
 
-The lint command must succeed and every profile must print `PASS`.
+- The command must exit with code `0`.
+- If it fails because of your change, fix the cause and run it again.
+- If it fails for an unrelated reason, or `act` or Docker is unavailable,
+  tell the user what failed or was not run. Do not skip it silently.
