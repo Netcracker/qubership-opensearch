@@ -1658,57 +1658,58 @@ Mount path for env→file migrated pod secrets (readOnly projected volume).
 {{- end -}}
 
 {{/*
-{{/*
 Fails the render when a PVC changed by the external PVC resizer job (annotation
 'pvc-changed-by-job-from') requests a size that differs from the chart value.
+All PVCs are checked here and all mismatches are reported in one error.
 Sizes are compared as strings (storage is always given in Gi).
-Pure check, takes the already looked-up PVCs.
-Parameters: dict with
-  "items" - list of PersistentVolumeClaim objects
-  "size"  - size from the chart values
-  "path"  - name of the chart parameter holding the size (used in the message)
+The PVCs are requested one by one by name, instead of listing all PVCs of the namespace.
+Does nothing when no cluster is reachable (helm template, --dry-run) because lookup returns nothing.
+
+Keep the conditions and names in sync with the templates that create or use these PVCs:
+master-pvc.yaml, master-sts.yaml, data-pvc.yaml, data-sts.yaml, arbiter-pvc.yaml,
+arbiter-sts.yaml, snapshots-pvc.yaml and curator-pvc.yaml.
+
+Parameters: the root context.
 */}}
-{{- define "opensearch.pvcResizerGuard.check" -}}
-{{- $ctx := . -}}
-{{- range $pvc := $ctx.items -}}
-  {{- $annotations := dig "metadata" "annotations" (dict) $pvc -}}
-  {{- if hasKey $annotations "pvc-changed-by-job-from" -}}
-    {{- $actual := dig "spec" "resources" "requests" "storage" "" $pvc | toString -}}
-    {{- if ne $actual (toString $ctx.size) -}}
-      {{- fail (printf "PVC %s size after resize job is %s but %s is %s" (dig "metadata" "name" "" $pvc) $actual $ctx.path $ctx.size) -}}
+{{- define "opensearch.pvcResizerGuard" -}}
+{{- $fullname := include "opensearch.fullname" . -}}
+{{- $external := .Values.global.externalOpensearch.enabled -}}
+{{- $opensearch := .Values.opensearch -}}
+{{- $statefulSets := list -}}
+{{- if and (not $external) $opensearch.master.enabled -}}
+  {{- $statefulSets = append $statefulSets (dict "name" (include "master-nodes" .) "replicas" (include "opensearch.master.replicas" .) "persistence" $opensearch.master.persistence "parameter" "opensearch.master.persistence.size") -}}
+{{- end -}}
+{{- if eq (include "opensearch.useDataNodes" .) "true" -}}
+  {{- $statefulSets = append $statefulSets (dict "name" (printf "%s-data" $fullname) "replicas" (include "opensearch.data.replicas" .) "persistence" $opensearch.data.persistence "parameter" "opensearch.data.persistence.size") -}}
+{{- end -}}
+{{- if and (not $external) $opensearch.arbiter.enabled -}}
+  {{- $statefulSets = append $statefulSets (dict "name" (printf "%s-arbiter" $fullname) "replicas" (include "opensearch.arbiter.replicas" .) "persistence" $opensearch.arbiter.persistence "parameter" "opensearch.arbiter.persistence.size") -}}
+{{- end -}}
+{{- $pvcs := list -}}
+{{- range $sts := $statefulSets -}}
+  {{- if and $sts.persistence.enabled (or (not $sts.persistence.existingClaim) $sts.persistence.persistentVolumes) -}}
+    {{- range $ordinal := until (int (default 0 $sts.replicas)) -}}
+      {{- $pvcs = append $pvcs (dict "name" (printf "pvc-%s-%d" $sts.name $ordinal) "size" $sts.persistence.size "parameter" $sts.parameter) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
+{{- if and (not $external) $opensearch.snapshots.enabled (not $opensearch.snapshots.persistentVolumeClaim) (not $opensearch.snapshots.s3.enabled) -}}
+  {{- $pvcs = append $pvcs (dict "name" (printf "pvc-%s-snapshots" $fullname) "size" ($opensearch.snapshots.size | default "1Gi") "parameter" "opensearch.snapshots.size") -}}
 {{- end -}}
-
-{{/*
-Checks the PVCs of one OpenSearch component against the size from the chart values.
-Only the PVCs of the component are requested, one by one by name, instead of listing all PVCs of the namespace.
-Does nothing when no cluster is reachable (helm template, --dry-run) because lookup returns nothing.
-Parameters: dict with
-  "root"     - the root context
-  "sts"      - StatefulSet name: checks PVCs pvc-<sts>-<ordinal> for ordinals from 0 to "replicas" - 1
-  "replicas" - number of StatefulSet replicas (used together with "sts")
-  "pvc"      - exact PVC name (used when "sts" is not set)
-  "size"     - size from the chart values
-  "path"     - name of the chart parameter holding the size
-*/}}
-{{- define "opensearch.pvcResizerGuard" -}}
-{{- $ctx := . -}}
-{{- $names := list -}}
-{{- if .sts -}}
-  {{- range $ordinal := until (int (default 0 .replicas)) -}}
-    {{- $names = append $names (printf "pvc-%s-%d" $ctx.sts $ordinal) -}}
-  {{- end -}}
-{{- else if .pvc -}}
-  {{- $names = list .pvc -}}
+{{- if and .Values.curator.enabled (or (not $opensearch.snapshots.enabled) $opensearch.snapshots.s3.enabled) (not .Values.curator.storage.persistentVolumeClaim) -}}
+  {{- $pvcs = append $pvcs (dict "name" (printf "pvc-%s-curator" $fullname) "size" (.Values.curator.storage.size | default "1Gi") "parameter" "curator.storage.size") -}}
 {{- end -}}
-{{- $items := list -}}
-{{- range $name := $names -}}
-  {{- $pvc := lookup "v1" "PersistentVolumeClaim" $ctx.root.Release.Namespace $name -}}
-  {{- if $pvc -}}
-    {{- $items = append $items $pvc -}}
+{{- $errors := list -}}
+{{- range $pvc := $pvcs -}}
+  {{- $found := lookup "v1" "PersistentVolumeClaim" $.Release.Namespace $pvc.name -}}
+  {{- if hasKey (dig "metadata" "annotations" (dict) $found) "pvc-changed-by-job-from" -}}
+    {{- $actual := dig "spec" "resources" "requests" "storage" "" $found | toString -}}
+    {{- if ne $actual (toString $pvc.size) -}}
+      {{- $errors = append $errors (printf "PVC %s size after resize job is %s but %s is %s" $pvc.name $actual $pvc.parameter (toString $pvc.size)) -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- include "opensearch.pvcResizerGuard.check" (dict "items" $items "size" .size "path" .path) -}}
+{{- if $errors -}}
+  {{- fail (join "; " $errors) -}}
+{{- end -}}
 {{- end -}}
