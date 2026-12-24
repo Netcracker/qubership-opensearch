@@ -573,7 +573,7 @@ values, the render fails and nothing is changed in the cluster:
 Error: PVC <pvc-name> size after resize job is <actual-size> but <parameter> is <chart-size>
 ```
 
-All PVCs are checked at once. If several of them have a stale size, one error lists every one of them, separated by `; `.
+All PVCs are checked at once. If several of them have a stale size, one error lists every one of them, separated by semicolons.
 
 The check covers the following PVCs and parameters:
 

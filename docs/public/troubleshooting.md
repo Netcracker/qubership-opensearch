@@ -1876,7 +1876,7 @@ Not applicable
 Error: PVC pvc-opensearch-master-0 size after resize job is 10Gi but opensearch.master.persistence.size is 5Gi
 ```
 
-If several PVCs have a stale size, one error lists all of them, separated by `; `.
+If several PVCs have a stale size, one error lists all of them, separated by semicolons.
 
 ### How to solve
 
