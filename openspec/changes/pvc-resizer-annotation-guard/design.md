@@ -57,10 +57,10 @@ A new step in the job script lists the PVCs of the release namespace, selects th
 
 ## Risks / Trade-offs
 
-- [`lookup` returns nothing in `helm template`/`--dry-run`/ArgoCD-style plain render] → the guard is effective only on real `helm upgrade/install`. Documented.
-- [The hook removes the annotation before the release is applied; if the apply then fails, the next upgrade is not checked] → The failed upgrade already passed the check with its values; documented.
+- [`lookup` returns nothing in `helm template`/`--dry-run`/ArgoCD-style plain render] → the guard is effective only on real `helm upgrade/install`. Accepted.
+- [The hook removes the annotation before the release is applied; if the apply then fails, the next upgrade is not checked] → Accepted: the failed upgrade already passed the check with its values.
 - [With `resourceMigration.enabled: false` the annotation stays, and a later intended size change fails the render because the PVC still differs from the new value] → Document that the annotation must then be removed with `kubectl annotate pvc <name> pvc-changed-by-job-from-`; see Open Questions.
-- [Argo CD renders without `lookup` and runs the job as a PreSync hook, so the annotation is removed although nothing was checked] → Accepted; documented in `installation.md`.
+- [Argo CD renders without `lookup` and runs the job as a PreSync hook, so the annotation is removed although nothing was checked] → Accepted.
 - [The job removes the annotation from every annotated PVC in the namespace, including PVCs the guard did not check: ordinals at or above the replica count, user-supplied claims, roles with persistence disabled] → Accepted. A later scale-up reuses such a PVC with its actual size and without a check.
 - [The guard's conditions live away from the templates that create the PVCs and can drift] → Comment in the helper naming those templates; verify the checked list across the value variants in tasks.md.
 - [Wrapping `cr.yaml` in a condition later would silently disable the check] → Comment at the include.

@@ -585,28 +585,13 @@ The check covers the following PVCs and parameters:
 | `pvc-<release-fullname>-snapshots`           | `opensearch.snapshots.size`           |
 | `pvc-<release-fullname>-curator`             | `curator.storage.size`                |
 
-Sizes are compared as strings, so storage sizes must be specified in `Gi` (for example, `5Gi`). A PVC is not checked
-when the chart does not use it: persistence of the role is disabled, or an existing claim is used without static
-Persistent Volumes. Claims supplied with `opensearch.snapshots.persistentVolumeClaim` or
-`curator.storage.persistentVolumeClaim` are not checked either, nor are StatefulSet PVCs with an ordinal at or above the
-replica count. With external OpenSearch only the curator PVC is checked. The whole check is skipped when the chart is
-rendered without cluster access (`helm template` or a client-side `--dry-run`). The deployer needs permission to get
-PVCs in the release namespace.
+Sizes are compared as strings, so specify them in `Gi` (for example, `5Gi`). PVCs that the chart does not currently
+create are not checked. To fix the error, set each parameter named in the message to the size of its PVC and run the
+deployment again. The deployer needs permission to get PVCs in the release namespace.
 
-**Note**: Argo CD renders the chart with `helm template`, so the check does not run there, but the resource migration
-job still runs and removes the annotation. Set the size parameters to the new values before you synchronize the
-application.
-
-To fix the error, set every parameter named in the message to the size of its PVC and run the deployment again.
-
-After the chart has rendered, the pre-deploy [resource migration](#resource-migration) job removes the
-`pvc-changed-by-job-from` annotation from every PVC in the release namespace that has it, including PVCs that the check
-does not cover, and keeps their other annotations. A rejected size stops the deployment at rendering, so the annotation
-stays. The job runs before the release resources are applied: if the deployment fails after the job, the annotation is
-already removed and the next deployment is not checked. The operator neither compares sizes nor removes the annotation.
-
-If `resourceMigration.enabled` is `false`, the annotation stays, and a later change of the size parameter is rejected.
-Remove the annotation manually after a successful deployment:
+After the chart has rendered, the [resource migration](#resource-migration) job removes the annotation from the PVCs in
+the release namespace. If `resourceMigration.enabled` is `false`, remove it manually after a successful deployment,
+otherwise a later size change is rejected:
 
 ```bash
 kubectl annotate pvc <pvc-name> -n <namespace> pvc-changed-by-job-from-
