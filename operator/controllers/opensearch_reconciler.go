@@ -59,7 +59,6 @@ const (
 	allAccess                       = "all_access"
 	claimTemplateName               = "pvc"
 	pvcResizeFinalizer              = "opensearch.netcracker.com/pvc-resize"
-	pvcChangedByJobAnnotation       = "pvc-changed-by-job-from"
 	pvcResizeStateTimeout           = 2 * time.Minute
 	pvcResizeHoldTimeout            = 10 * time.Minute
 	pvcResizePodStopTimeout         = 2 * time.Minute
@@ -133,10 +132,6 @@ func NewOpenSearchReconciler(r *OpenSearchServiceReconciler, cr *opensearchservi
 
 func (r OpenSearchReconciler) Reconcile() error {
 	r.logger.Info("Begin OpenSearch Reconcile procedure.")
-
-	if err := r.removePVCResizerAnnotation(context.Background()); err != nil {
-		return err
-	}
 
 	restClient, err := r.createRestClientWithOldCreds()
 	if err != nil {
@@ -1470,32 +1465,4 @@ func podHeldAndStopped(pod *corev1.Pod) bool {
 		}
 	}
 	return true
-}
-
-// removePVCResizerAnnotation removes the pvc-changed-by-job-from annotation set by the external PVC resizer job
-// from the PVCs in the namespace of the custom resource. The Helm chart refuses to render when the annotated PVC size
-// differs from the chart value, so reaching the operator means the deployment already uses the new size and the
-// annotation is obsolete.
-func (r OpenSearchReconciler) removePVCResizerAnnotation(ctx context.Context) error {
-	pvcList := &corev1.PersistentVolumeClaimList{}
-	if err := r.reconciler.Client.List(ctx, pvcList, client.InNamespace(r.cr.Namespace)); err != nil {
-		return err
-	}
-
-	for i := range pvcList.Items {
-		pvc := &pvcList.Items[i]
-		if _, annotated := pvc.Annotations[pvcChangedByJobAnnotation]; !annotated {
-			continue
-		}
-		old := pvc.DeepCopy()
-		delete(pvc.Annotations, pvcChangedByJobAnnotation)
-		if err := r.reconciler.Client.Patch(ctx, pvc, client.MergeFrom(old)); err != nil {
-			if apierrors.IsNotFound(err) {
-				continue
-			}
-			return fmt.Errorf("failed to remove annotation %s from PVC %s: %w", pvcChangedByJobAnnotation, pvc.Name, err)
-		}
-		r.logger.Info("Removed PVC resizer job annotation", "pvc", pvc.Name, "annotation", pvcChangedByJobAnnotation)
-	}
-	return nil
 }

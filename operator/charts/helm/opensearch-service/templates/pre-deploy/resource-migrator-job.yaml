@@ -99,6 +99,25 @@ spec:
                 done
               }
 
+              # The external PVC resizer job marks every PVC it replaces. This hook runs only after the chart has
+              # rendered, so the sizes of the marked PVCs are already checked and the mark can be removed.
+              remove_resizer_annotation() {
+                PVCS="$($KUBECTL -n "$NS" get pvc -o json \
+                  | jq -r '.items[] | select(.metadata.annotations["pvc-changed-by-job-from"] != null) | .metadata.name')"
+                for PVC in $PVCS; do
+                  echo "[resource-migrator] Removing annotation pvc-changed-by-job-from from PVC $PVC"
+                  if $KUBECTL -n "$NS" patch pvc "$PVC" --type=merge \
+                      -p '{"metadata":{"annotations":{"pvc-changed-by-job-from":null}}}'; then
+                    echo "[resource-migrator] PVC $PVC patched successfully"
+                  else
+                    echo "[resource-migrator][ERROR] Failed to patch PVC $PVC"
+                    exit 1
+                  fi
+                done
+              }
+
+              remove_resizer_annotation
+
               MASTER_STS_NAME="{{ include "master-nodes" . }}"
               DATA_STS_NAME="{{ template "opensearch.fullname" . }}-data"
               ARBITER_STS_NAME="{{ template "opensearch.fullname" . }}-arbiter"
