@@ -1,6 +1,5 @@
 {{- if  not .Values.global.externalOpensearch.enabled }}
 {{- if and .Values.opensearch.snapshots.enabled (not .Values.opensearch.snapshots.persistentVolumeClaim) (not .Values.opensearch.snapshots.s3.enabled) }}
-{{- $_ := include "opensearch.pvcResizerGuard" (dict "root" . "pvc" (printf "pvc-%s-snapshots" (include "opensearch.fullname" .)) "size" (.Values.opensearch.snapshots.size | default "1Gi") "path" "opensearch.snapshots.size") }}
 kind: PersistentVolumeClaim
 apiVersion: v1
 metadata:
