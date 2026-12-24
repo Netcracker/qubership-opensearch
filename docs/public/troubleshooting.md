@@ -1876,14 +1876,17 @@ Not applicable
 Error: PVC pvc-opensearch-master-0 size after resize job is 10Gi but opensearch.master.persistence.size is 5Gi
 ```
 
+If several PVCs have a stale size, one error lists all of them, separated by `; `.
+
 ### How to solve
 
-1. Set the parameter named in the error message (for example, `opensearch.master.persistence.size`) to the size the PVC
+1. Set every parameter named in the error message (for example, `opensearch.master.persistence.size`) to the size its PVC
    actually requests. The requested size is shown in the message and can be checked with
    `kubectl get pvc <pvc-name> -n <namespace> -o jsonpath='{.spec.resources.requests.storage}'`.
-2. Run the deployment again. If several PVCs were changed, the error is reported for one PVC at a time, so repeat
-   the steps until the deployment passes.
-3. After a successful deployment the operator removes the `pvc-changed-by-job-from` annotation from the PVCs.
+2. Run the deployment again.
+3. Once the sizes match, the pre-deploy resource migration job removes the `pvc-changed-by-job-from` annotation from
+   the PVCs. If `resourceMigration.enabled` is `false`, remove it manually after the deployment with
+   `kubectl annotate pvc <pvc-name> -n <namespace> pvc-changed-by-job-from-`.
 
 ### Recommendations
 

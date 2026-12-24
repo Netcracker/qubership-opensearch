@@ -35,9 +35,27 @@ When an existing PVC of the release (master, data, arbiter, snapshots or curator
 - **WHEN** the guard fails the render
 - **THEN** no release manifests, including the `OpenSearchService` CR, are applied and the operator sees no change
 
+### Requirement: One render failure reports every stale PVC
+
+When several PVCs of the release have a stale chart value, the render SHALL fail once with an error that contains the
+message `PVC <name> size after resize job is <actual-size> but <parameter> is <chart-size>` for each of them, separated
+by `; `.
+
+#### Scenario: Stale values for several components
+
+- **WHEN** annotated PVC `pvc-opensearch-0` and the annotated curator PVC both request a size that differs from their
+  chart values
+- **THEN** a single render failure names both PVCs, with the actual size, parameter and chart value of each
+
+#### Scenario: One stale value
+
+- **WHEN** exactly one annotated PVC differs from its chart value
+- **THEN** the error message is `PVC <name> size after resize job is <actual-size> but <parameter> is <chart-size>`
+  with nothing appended
+
 ### Requirement: Guard applies only to the release's own PVCs
 
-The render guard SHALL check only PVCs of the release: those of its OpenSearch StatefulSets (`pvc-<statefulset>-<ordinal>`) and the snapshots and curator PVCs the chart creates. It SHALL NOT fail on other PVCs, on claims supplied by the user, or when no cluster is reachable for lookup.
+The render guard SHALL check only PVCs of the release: those of its OpenSearch StatefulSets (`pvc-<statefulset>-<ordinal>`, for ordinals below the replica count) and the snapshots and curator PVCs the chart creates. It SHALL NOT fail on other PVCs, on claims supplied by the user, or when no cluster is reachable for lookup.
 
 #### Scenario: Sibling StatefulSet with a common name prefix
 
@@ -51,7 +69,7 @@ The render guard SHALL check only PVCs of the release: those of its OpenSearch S
 
 #### Scenario: User-supplied claim
 
-- **WHEN** `opensearch.snapshots.persistentVolumeClaim` or `curator.storage.persistentVolumeClaim` is set, so the chart does not create the PVC
+- **WHEN** `opensearch.snapshots.persistentVolumeClaim` or `curator.storage.persistentVolumeClaim` is set, or a role uses `persistence.existingClaim` without static Persistent Volumes, so the chart does not create the PVC
 - **THEN** the guard does not check that claim
 
 #### Scenario: Render without a cluster
@@ -64,30 +82,58 @@ The render guard SHALL check only PVCs of the release: those of its OpenSearch S
 - **WHEN** `global.externalOpensearch.enabled` is true, or persistence is disabled for a role
 - **THEN** the guard performs no check for that scope
 
-### Requirement: Operator removes the annotation
+### Requirement: Resource migrator removes the annotation
 
-When the operator reconciles, it SHALL remove the `pvc-changed-by-job-from` annotation from the PVCs of the release (OpenSearch StatefulSet PVCs, snapshots PVC, curator PVC) without comparing sizes, leaving all other annotations and the PVC spec unchanged.
+When `resourceMigration.enabled` is `true`, the resource migrator pre-install/pre-upgrade hook job SHALL remove the
+`pvc-changed-by-job-from` annotation from the PVCs in the release namespace without comparing sizes, leaving all other
+annotations and the PVC spec unchanged. The operator SHALL NOT change the annotation.
 
 #### Scenario: Annotated PVC
 
-- **WHEN** an OpenSearch PVC carries `pvc-changed-by-job-from` and other annotations
+- **WHEN** the job runs and an OpenSearch PVC carries `pvc-changed-by-job-from` and other annotations
 - **THEN** only `pvc-changed-by-job-from` is removed
 
-#### Scenario: Idempotent cleanup
+#### Scenario: Annotated PVC the guard does not check
 
-- **WHEN** the operator reconciles a PVC without the annotation
-- **THEN** no patch is issued and no error is raised
+- **WHEN** an annotated PVC in the release namespace is outside the guard's scope, for example its ordinal is at or above the replica count
+- **THEN** the job removes its annotation too
 
-#### Scenario: Unrelated PVCs untouched
+#### Scenario: No annotated PVC
 
-- **WHEN** a PVC does not belong to the release (for example another application's PVC in the namespace)
-- **THEN** the operator does not modify it
+- **WHEN** the job runs and no PVC carries the annotation
+- **THEN** no cleanup patch is issued and the job continues with its other steps
 
-### Requirement: Annotation removal works with scaled-down StatefulSets
+#### Scenario: Failed render keeps the annotation
 
-The operator SHALL find and clean annotated PVCs even when their StatefulSets are scaled to 0 replicas, as left by the resizer job.
+- **WHEN** the guard fails the render
+- **THEN** the hook job does not run and every annotation stays on its PVC
+
+#### Scenario: Operator reconciles before the upgrade
+
+- **WHEN** the operator reconciles after the resizer job finished and before the next Helm upgrade
+- **THEN** the annotation stays on the PVCs and the upgrade is still checked
+
+#### Scenario: Patch failure
+
+- **WHEN** the job cannot list the PVCs or remove the annotation from one of them
+- **THEN** the job fails and the release is not upgraded
+
+#### Scenario: Resource migration disabled
+
+- **WHEN** `resourceMigration.enabled` is `false`
+- **THEN** the annotation stays on the PVCs until it is removed by hand
+
+### Requirement: Annotation removal does not depend on StatefulSets
+
+The job SHALL remove the annotation whether the OpenSearch StatefulSets are scaled to 0 replicas, as left by the resizer
+job, or do not exist.
 
 #### Scenario: StatefulSets scaled to zero
 
 - **WHEN** all OpenSearch StatefulSets have 0 replicas and their PVCs carry the annotation
 - **THEN** the annotations are removed without waiting for pods to start
+
+#### Scenario: No OpenSearch StatefulSets
+
+- **WHEN** OpenSearch is external and the annotated curator PVC exists
+- **THEN** the annotation is removed from the curator PVC

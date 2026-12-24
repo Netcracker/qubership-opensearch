@@ -166,7 +166,7 @@ of the following components:
 | `OpenSearch client nodes`     | `opensearch.client`  | The edge nodes that accept client REST and transport traffic.                                                                                                                                                                                                                                                               |
 | `OpenSearch arbiter nodes`    | `opensearch.arbiter` | Optional cluster manager vote nodes that stabilize the cluster if the `master` nodes go down; they are installed on Kubernetes nodes different from the `master` nodes.                                                                                                                                                     |
 | `tls-init` job                | `global.tls`         | Pre-deploy job (Helm `pre-install`/`pre-upgrade` hook) that generates the development TLS certificates when `global.tls.generateCerts` is enabled and `cert-manager` is not used.                                                                                                                                           |
-| Pre-deploy migration jobs     |                      | Pre-deploy hook jobs that prepare an existing cluster before the new release: the owner-reference migrator (`groupMigration.enabled`), the resource migrator that syncs the StatefulSet PVC annotations on upgrade (`resourceMigration.enabled`) and the 1.x indices migrator for the upgrade to 3.x (`migration.enabled`). |
+| Pre-deploy migration jobs     |                      | Pre-deploy hook jobs that prepare an existing cluster before the new release: the owner-reference migrator (`groupMigration.enabled`), the resource migrator that syncs the StatefulSet PVC annotations on upgrade and removes the PVC resizer job annotation (`resourceMigration.enabled`) and the 1.x indices migrator for the upgrade to 3.x (`migration.enabled`). |
 
 In addition to the core components, the same application ships the following supplementary services. Each one has its
 own `enabled` flag, so a deployment enables only the services it needs:
@@ -565,13 +565,15 @@ previous size in the `pvc-changed-by-job-from` annotation of each replaced PVC a
 StatefulSets and Deployments scaled to 0. The rolling update deployment that follows brings the pods back.
 
 The deployment must be run with the persistence size parameters already set to the new size. To protect against a stale
-value, the Helm chart looks up the PVCs of the release namespace while rendering. If a PVC has the
-`pvc-changed-by-job-from` annotation and its `spec.resources.requests.storage` differs from the size in the chart
+value, the Helm chart looks up the OpenSearch and curator PVCs in the release namespace while rendering. If a PVC has
+the `pvc-changed-by-job-from` annotation and its `spec.resources.requests.storage` differs from the size in the chart
 values, the render fails and nothing is changed in the cluster:
 
 ```text
 Error: PVC <pvc-name> size after resize job is <actual-size> but <parameter> is <chart-size>
 ```
+
+All PVCs are checked at once. If several of them have a stale size, one error lists every one of them, separated by `; `.
 
 The check covers the following PVCs and parameters:
 
@@ -583,15 +585,32 @@ The check covers the following PVCs and parameters:
 | `pvc-<release-fullname>-snapshots`           | `opensearch.snapshots.size`           |
 | `pvc-<release-fullname>-curator`             | `curator.storage.size`                |
 
-Sizes are compared as strings, so storage sizes must be specified in `Gi` (for example, `5Gi`). The check is skipped when OpenSearch is
-external, persistence is disabled, an existing claim is used, or the chart is rendered without cluster access
-(`helm template` or a client-side `--dry-run`). The deployer needs permission to list PVCs in the release namespace.
+Sizes are compared as strings, so storage sizes must be specified in `Gi` (for example, `5Gi`). A PVC is not checked
+when the chart does not use it: persistence of the role is disabled, or an existing claim is used without static
+Persistent Volumes. Claims supplied with `opensearch.snapshots.persistentVolumeClaim` or
+`curator.storage.persistentVolumeClaim` are not checked either, nor are StatefulSet PVCs with an ordinal at or above the
+replica count. With external OpenSearch only the curator PVC is checked. The whole check is skipped when the chart is
+rendered without cluster access (`helm template` or a client-side `--dry-run`). The deployer needs permission to get
+PVCs in the release namespace.
 
-To fix the error, set the parameter named in the message to the size of the PVC and run the deployment again.
+**Note**: Argo CD renders the chart with `helm template`, so the check does not run there, but the resource migration
+job still runs and removes the annotation. Set the size parameters to the new values before you synchronize the
+application.
 
-After the deployment succeeds, the operator removes the `pvc-changed-by-job-from` annotation from these PVCs
-(including while the StatefulSets are still scaled to 0) and keeps their other annotations. The operator does not
-compare sizes itself: a size mismatch is rejected earlier, when the chart is rendered.
+To fix the error, set every parameter named in the message to the size of its PVC and run the deployment again.
+
+After the chart has rendered, the pre-deploy [resource migration](#resource-migration) job removes the
+`pvc-changed-by-job-from` annotation from every PVC in the release namespace that has it, including PVCs that the check
+does not cover, and keeps their other annotations. A rejected size stops the deployment at rendering, so the annotation
+stays. The job runs before the release resources are applied: if the deployment fails after the job, the annotation is
+already removed and the next deployment is not checked. The operator neither compares sizes nor removes the annotation.
+
+If `resourceMigration.enabled` is `false`, the annotation stays, and a later change of the size parameter is rejected.
+Remove the annotation manually after a successful deployment:
+
+```bash
+kubectl annotate pvc <pvc-name> -n <namespace> pvc-changed-by-job-from-
+```
 
 According to the specified parameters, the `Pod Scheduler` distributes pods to the necessary Kubernetes nodes. For more information, refer to [Pod Scheduler](#pod-scheduler) section.
 
@@ -2013,7 +2032,7 @@ Where:
 
 | Parameter                                      | Type    | Mandatory | Default value | Description                                                                                                                |
 |------------------------------------------------|---------|-----------|---------------|----------------------------------------------------------------------------------------------------------------------------|
-| `resourceMigration.enabled`                    | boolean | no        | true          | Enables the resource migration pre-upgrade hook job.                                                                       |
+| `resourceMigration.enabled`                    | boolean | no        | true          | Enables the resource migration pre-install and pre-upgrade hook job.                                                       |
 | `resourceMigration.resources.requests.cpu`     | string  | no        | 20m           | The minimum number of CPUs the resource migration container should use.                                                    |
 | `resourceMigration.resources.requests.memory`  | string  | no        | 64Mi          | The minimum amount of memory the resource migration container should use.                                                  |
 | `resourceMigration.resources.limits.cpu`       | string  | no        | 100m          | The maximum number of CPUs the resource migration container should use.                                                    |
@@ -2517,7 +2536,9 @@ To handle this automatically, the chart includes a **resource migration** pre-up
 `--cascade=orphan`, preserving the running pods while allowing the new StatefulSet to be created with the
 correct 2.x spec.
 
-No manual intervention is required as long as `resourceMigration.enabled` is `true`. If you prefer to handle
+No manual intervention is required as long as `resourceMigration.enabled` is `true`. The same job also removes the
+`pvc-changed-by-job-from` annotation set by an external PVC resizer job, see
+[Persistent Volume Extension and Reduction](#persistent-volume-extension-and-reduction). If you prefer to handle
 the StatefulSet cleanup manually, set `resourceMigration.enabled: false` and delete the affected StatefulSets
 yourself before upgrading:
 
@@ -2538,6 +2559,11 @@ running pods while allowing Helm to recreate the StatefulSet with the correct 2.
 The job iterates over all configured OpenSearch StatefulSets (master, data, arbiter depending on deployment
 topology). If a StatefulSet does not exist or does not contain the `node.master` environment variable, it is
 skipped.
+
+The job also removes the `pvc-changed-by-job-from` annotation from the PVCs in the release namespace, even when no
+StatefulSet exists. The PVC sizes are already checked when the chart is rendered, see
+[Persistent Volume Extension and Reduction](#persistent-volume-extension-and-reduction). If the job cannot list or
+patch the PVCs, the deployment fails.
 
 ### Migration From OpenDistro Elasticsearch
 

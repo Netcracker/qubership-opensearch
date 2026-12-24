@@ -1,7 +1,6 @@
 - [Introduction](#introduction)
 - [Custom Resource Definition Versioning](#custom-resource-definition-versioning)
 - [Build Custom Docker Image for Operator SDK](#build-custom-docker-image-for-operator-sdk)
-- [PVC Resizer Job Annotation](#pvc-resizer-job-annotation)
 - [Useful Operator Commands](#useful-operator-commands)
 - [Useful Helm commands](#useful-helm-commands)
 - [Manual Linter Run](#manual-linter-run)
@@ -106,22 +105,6 @@ If API model has incompatible changes, new application version should be release
 7. Copy new generated CRD to `operator/charts/helm/opensearch-service/crds/crd.yaml` file.
 
 8. Change `apiVersion` from old to new one in `operator/charts/helm/opensearch-service/templates/operator/cr.yaml` file.
-
-# PVC Resizer Job Annotation
-
-An external PVC resizer job can replace OpenSearch PVCs with a new size and record the previous size in the
-`pvc-changed-by-job-from` annotation. The job leaves the StatefulSets scaled to 0.
-
-* The Helm chart is responsible for validation: it fails the render when an annotated PVC requests a size that differs
-  from the chart value (see `opensearch.pvcResizerGuard` in `templates/_helpers.tpl`). The operator therefore performs
-  no size check.
-* On every reconcile, before anything else, the operator removes the `pvc-changed-by-job-from` annotation from the
-  OpenSearch PVCs (`removePVCResizerAnnotation` in `operator/controllers/opensearch_reconciler.go`). Other annotations
-  are kept. PVCs are found by name, not by StatefulSet replicas, so the cleanup also works while the StatefulSets are
-  scaled to 0:
-  * `pvc-<statefulset>-<ordinal>` for every StatefulSet from `spec.opensearch.statefulSetNames`;
-  * `pvc-<custom resource name>-snapshots`;
-  * `pvc-<spec.curator.name>`, when `spec.curator` is specified.
 
 # Useful Operator Commands
 
