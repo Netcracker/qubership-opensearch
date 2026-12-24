@@ -1,6 +1,6 @@
 module github.com/Netcracker/qubership-opensearch/index-migration-docker-image
 
-go 1.26.5
+go 1.27
 
 require (
 	github.com/Netcracker/dbaas-opensearch-adapter v0.0.0-20250604105712-8d15c5f91d19
@@ -14,9 +14,9 @@ replace github.com/Netcracker/dbaas-opensearch-adapter => ../../../../dbaas-adap
 require (
 	github.com/Netcracker/qubership-dbaas-adapter-core v0.12.0 // indirect
 	github.com/cenkalti/backoff/v3 v3.2.2 // indirect
-	github.com/docker/distribution v2.8.3+incompatible // indirect
+	github.com/docker/distribution v2.8.4-0.20260923142519-db037680f2ac+incompatible // indirect
 	github.com/gabriel-vasile/mimetype v1.4.8 // indirect
-	github.com/go-jose/go-jose/v4 v4.1.4 // indirect
+	github.com/go-jose/go-jose/v4 v4.1.6 // indirect
 	github.com/go-logr/logr v1.4.3 // indirect
 	github.com/go-playground/locales v0.14.1 // indirect
 	github.com/go-playground/universal-translator v0.18.1 // indirect
