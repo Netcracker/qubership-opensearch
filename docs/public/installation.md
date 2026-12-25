@@ -590,8 +590,15 @@ create are not checked. To fix the error, set each parameter named in the messag
 deployment again. The deployer needs permission to get PVCs in the release namespace.
 
 After the chart has rendered, the [resource migration](#resource-migration) job removes the annotation from the PVCs in
-the release namespace. If `resourceMigration.enabled` is `false`, remove it manually after a successful deployment,
-otherwise a later size change is rejected:
+the release namespace. If `resourceMigration.enabled` is `false`, nothing removes it, so the render fails for annotated
+PVCs even when their sizes match:
+
+```text
+Error: resourceMigration.enabled must be true to remove annotation pvc-changed-by-job-from from PVC(s) <pvc-names>
+```
+
+Set `resourceMigration.enabled` to `true`. If the job has to stay disabled, make sure that the size parameters match the
+PVCs and remove the annotation before the deployment. The chart then does not check these PVCs.
 
 ```bash
 kubectl annotate pvc <pvc-name> -n <namespace> pvc-changed-by-job-from-
@@ -2017,7 +2024,7 @@ Where:
 
 | Parameter                                      | Type    | Mandatory | Default value | Description                                                                                                                |
 |------------------------------------------------|---------|-----------|---------------|----------------------------------------------------------------------------------------------------------------------------|
-| `resourceMigration.enabled`                    | boolean | no        | true          | Enables the resource migration pre-install and pre-upgrade hook job.                                                       |
+| `resourceMigration.enabled`                    | boolean | no        | true          | Enables the resource migration pre-install and pre-upgrade hook job. Must be `true` if PVCs have the resizer annotation.   |
 | `resourceMigration.resources.requests.cpu`     | string  | no        | 20m           | The minimum number of CPUs the resource migration container should use.                                                    |
 | `resourceMigration.resources.requests.memory`  | string  | no        | 64Mi          | The minimum amount of memory the resource migration container should use.                                                  |
 | `resourceMigration.resources.limits.cpu`       | string  | no        | 100m          | The maximum number of CPUs the resource migration container should use.                                                    |
@@ -2525,7 +2532,7 @@ No manual intervention is required as long as `resourceMigration.enabled` is `tr
 `pvc-changed-by-job-from` annotation set by an external PVC resizer job, see
 [Persistent Volume Extension and Reduction](#persistent-volume-extension-and-reduction). If you prefer to handle
 the StatefulSet cleanup manually, set `resourceMigration.enabled: false` and delete the affected StatefulSets
-yourself before upgrading:
+yourself before upgrading. With the job disabled, the deployment fails while PVCs carry that annotation.
 
 ```bash
 kubectl -n <namespace> delete statefulset <statefulset-name> --cascade=orphan

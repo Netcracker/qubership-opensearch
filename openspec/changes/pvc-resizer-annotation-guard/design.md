@@ -18,6 +18,7 @@ See proposal.md for motivation. Observed current state:
 - Fail fast, at render time, when a resizer-changed PVC disagrees with the chart value, so a stale value never reaches the CR or the operator.
 - Run the check from one place and report all stale PVCs at once.
 - Remove the marker annotation from the PVCs via the resource migrator job, only after the check has passed.
+- Reject a deployment of annotated PVCs when the job that removes the annotation is disabled.
 - Stay backward compatible: no behavior change without the annotation; no CRD/API change.
 
 **Non-Goals:**
@@ -55,11 +56,16 @@ The PVC's `spec.resources.requests.storage` is compared with the chart value as 
 A new step in the job script lists the PVCs of the release namespace, selects those that have the annotation with `jq`, and merge-patches each with the annotation key set to `null`. It runs before the script's early exit for an empty StatefulSet list, so it does not depend on StatefulSets. A failed list or patch exits non-zero, like the other steps. No size comparison. OpenSearch is the only service deployed in its namespace, so the PVCs are not filtered by name. The operator has no annotation code: the cleanup that an earlier iteration of this change added there (`removePVCResizerAnnotation`) was removed.
 *Why*: the hook runs only after a successful render, so the annotation cannot disappear before the guard has seen it. *Alternatives*: keep it in the operator (any reconcile between the resizer job and the Helm upgrade removes the annotation and leaves that upgrade unchecked); a separate hook job (another pod and RBAC for one step); a `post-upgrade` hook (keeps the check on a retry after a failed apply, but is not the resource migrator).
 
+**6. A disabled resource migrator fails the guard, only for annotated PVCs.**
+While it loops over the PVCs, the helper collects the names of the annotated ones. If the list is not empty and `.Values.resourceMigration.enabled` is false (the same condition that leaves the job out), it appends one error naming them to the mismatch errors, so the single `fail` reports everything.
+*Why*: without the job the annotation stays, and a later intended size change would be rejected as stale. *Alternatives*: fail whenever the parameter is false (breaks every installation that has the job disabled today, with no annotated PVC to clean up); remove the annotation in a job of its own that ignores the parameter (another job and RBAC, for users who turned the migration off).
+
 ## Risks / Trade-offs
 
 - [`lookup` returns nothing in `helm template`/`--dry-run`/ArgoCD-style plain render] → the guard is effective only on real `helm upgrade/install`. Accepted.
 - [The hook removes the annotation before the release is applied; if the apply then fails, the next upgrade is not checked] → Accepted: the failed upgrade already passed the check with its values.
-- [With `resourceMigration.enabled: false` the annotation stays, and a later intended size change fails the render because the PVC still differs from the new value] → Document that the annotation must then be removed with `kubectl annotate pvc <name> pvc-changed-by-job-from-`; see Open Questions.
+- [With `resourceMigration.enabled: false`, removing the annotation by hand before the upgrade takes that PVC out of the size check] → The error asks to enable the job; the docs also ask to check the size parameters before removing the annotation with `kubectl annotate pvc <name> pvc-changed-by-job-from-`.
+- [A deployment that keeps the job disabled and has annotated PVCs was accepted with matching sizes and is now rejected] → Intended. Without annotated PVCs nothing changes.
 - [Argo CD renders without `lookup` and runs the job as a PreSync hook, so the annotation is removed although nothing was checked] → Accepted.
 - [The job removes the annotation from every annotated PVC in the namespace, including PVCs the guard did not check: ordinals at or above the replica count, user-supplied claims, roles with persistence disabled] → Accepted. A later scale-up reuses such a PVC with its actual size and without a check.
 - [The guard's conditions live away from the templates that create the PVCs and can drift] → Comment in the helper naming those templates; verify the checked list across the value variants in tasks.md.
@@ -72,10 +78,9 @@ A new step in the job script lists the PVCs of the release namespace, selects th
 
 ## Migration Plan
 
-Additive for users: without the annotation nothing changes. Rollback: older charts ignore the annotation; leftover annotations are harmless.
+Additive for users: without the annotation nothing changes, including with `resourceMigration.enabled: false`. Rollback: older charts ignore the annotation; leftover annotations are harmless.
 
 ## Open Questions
 
-- Should the annotation also be removed when `resourceMigration.enabled` is `false`? Assumed no: the cleanup belongs to the resource migrator and follows its switch.
 - Should a chart toggle (e.g. `opensearch.pvcResizerGuard.enabled`, default `true`) be added as an escape hatch? Assumed no.
 - The annotation key is hard-coded as `pvc-changed-by-job-from` (no domain prefix), as given in the request.

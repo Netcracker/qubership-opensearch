@@ -16,16 +16,17 @@ Today nothing connects the annotation to the chart, so the stale value is only d
 - **Helm render guard**: the chart looks up by name the existing PVCs of the release (for StatefulSets, the ordinals below the replica count) — master, data, arbiter, **snapshots** (`pvc-<fullname>-snapshots`) and **curator** (`pvc-<fullname>-curator`) — and **fails the render** when a PVC carries the `pvc-changed-by-job-from` annotation and its `spec.resources.requests.storage` differs from the corresponding chart value (`opensearch.master|data|arbiter.persistence.size`, `opensearch.snapshots.size`, `curator.storage.size`). Claims supplied by the user (`opensearch.snapshots.persistentVolumeClaim`, `curator.storage.persistentVolumeClaim`) are not checked. The error names the PVC, its actual size and the chart parameter with its value. Sizes are compared as plain strings, since storage is always given in `Gi`. Because a mismatching release never renders, the new CR and workloads never reach the operator.
 - **One place for the check**: the guard runs **once**, from the `OpenSearchService` CR template (`templates/operator/cr.yaml`), and a failed render reports **every** stale PVC in one error.
 - **Cleanup in the resource migrator**: the `resource-migrator` pre-install/pre-upgrade hook job removes the `pvc-changed-by-job-from` annotation from the PVCs in the release namespace. The job runs only after the chart has rendered, so the annotation is removed only by an upgrade whose size parameters passed the check. It does no size check itself and does not depend on StatefulSets or their replica count.
+- **Guard requires the cleanup**: with `resourceMigration.enabled: false` nothing removes the annotation, so the render also **fails** when a PVC that the guard checks carries it, whatever its size. The error names those PVCs and is reported together with any size mismatches. Installations without annotated PVCs can keep the job disabled.
 - **No operator change**: the operator does not read or change the annotation.
 - Docs: `docs/public/installation.md` (PVC resizer job section) and a troubleshooting entry describing the failure message and how to fix it.
 
-No CRD, API or RBAC change, and no behavior change for installations whose PVCs do not carry the annotation. The cleanup follows the existing `resourceMigration.enabled` parameter (default `true`): with the job disabled, the annotation has to be removed by hand.
+No CRD, API or RBAC change, and no behavior change for installations whose PVCs do not carry the annotation. The cleanup follows the existing `resourceMigration.enabled` parameter (default `true`): with the job disabled, a deployment with annotated PVCs is rejected until the job is enabled or the annotation is removed by hand.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `pvc-resizer-annotation-guard`: Rejection of stale size parameters at Helm render time for PVCs changed by the external resizer job (`pvc-changed-by-job-from` annotation), and removal of that annotation by the resource migrator hook job.
+- `pvc-resizer-annotation-guard`: Rejection at Helm render time of stale size parameters, or of a disabled resource migrator, for PVCs changed by the external resizer job (`pvc-changed-by-job-from` annotation), and removal of that annotation by the resource migrator hook job.
 
 ### Modified Capabilities
 

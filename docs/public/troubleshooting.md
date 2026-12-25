@@ -1862,9 +1862,10 @@ customization treats `phase: BackingOff` as `Degraded`. Re-sync the application,
 ### Description
 
 An external PVC resizer job replaced an OpenSearch PVC with a new size and recorded the previous size in the
-`pvc-changed-by-job-from` annotation. The deployment parameter that holds the size still contains the old value, so
-the Helm render is rejected before anything is changed in the cluster. The OpenSearch StatefulSets and Deployments
-remain scaled to 0 until the deployment succeeds.
+`pvc-changed-by-job-from` annotation. The Helm render is rejected before anything is changed in the cluster if the
+deployment parameter that holds the size still contains the old value, or if `resourceMigration.enabled` is `false`, so
+nothing would remove the annotation. The OpenSearch StatefulSets and Deployments remain scaled to 0 until the deployment
+succeeds.
 
 ### Alerts
 
@@ -1876,17 +1877,22 @@ Not applicable
 Error: PVC pvc-opensearch-master-0 size after resize job is 10Gi but opensearch.master.persistence.size is 5Gi
 ```
 
-If several PVCs have a stale size, one error lists all of them, separated by semicolons.
+```text
+Error: resourceMigration.enabled must be true to remove annotation pvc-changed-by-job-from from PVC(s) pvc-opensearch-master-0
+```
+
+One error lists all problems, separated by semicolons.
 
 ### How to solve
 
-1. Set every parameter named in the error message (for example, `opensearch.master.persistence.size`) to the size its PVC
-   actually requests. The requested size is shown in the message and can be checked with
+1. Set every size parameter named in the error message (for example, `opensearch.master.persistence.size`) to the size
+   its PVC actually requests. The requested size is shown in the message and can be checked with
    `kubectl get pvc <pvc-name> -n <namespace> -o jsonpath='{.spec.resources.requests.storage}'`.
-2. Run the deployment again.
-3. Once the sizes match, the pre-deploy resource migration job removes the `pvc-changed-by-job-from` annotation from
-   the PVCs. If `resourceMigration.enabled` is `false`, remove it manually after the deployment with
-   `kubectl annotate pvc <pvc-name> -n <namespace> pvc-changed-by-job-from-`.
+2. Set `resourceMigration.enabled` to `true`, so that the pre-deploy resource migration job removes the
+   `pvc-changed-by-job-from` annotation from the PVCs. If the job has to stay disabled, make sure that the size
+   parameters match the PVCs and remove the annotation before the deployment with
+   `kubectl annotate pvc <pvc-name> -n <namespace> pvc-changed-by-job-from-`. The chart then does not check these PVCs.
+3. Run the deployment again.
 
 ### Recommendations
 

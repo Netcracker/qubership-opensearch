@@ -18,8 +18,8 @@ Superseded: section 5 removed this code. The ticks record the first iteration.
 
 ## 3. Integration checks
 
-These ran against the first iteration (per-template calls, operator cleanup), as did 1.4. On a cluster the current code
-is covered by 4.6 and 5.5, both still open.
+These ran against the first iteration (per-template calls, operator cleanup), as did 1.4. Cluster checks of the later
+iterations are 4.6, 5.5 and 6.4.
 
 - [x] 3.1 Build the operator image from `operator/` (Docker build runs Go unit tests) and verify it succeeds
 - [x] 3.2 On a test cluster: install the chart, simulate the job (patch a PVC with `pvc-changed-by-job-from`, scale StatefulSets to 0), run `helm upgrade` with a stale size (expect render failure and no CR change), then with the correct size (expect success, annotation removed by the operator, pods back and cluster green)
@@ -41,3 +41,10 @@ is covered by 4.6 and 5.5, both still open.
 - [x] 5.3 Remove `removePVCResizerAnnotation`, its call, the annotation constant and `opensearch_reconciler_pvc_annotation_test.go`; verify `operator/controllers` has no difference from the merge base with `main`, and `go test -tags unit ./...` and `go vet -tags unit ./...` pass in `operator`
 - [x] 5.4 Update `docs/public/installation.md` (resizer job section, `resourceMigration.enabled` and migration job descriptions) and `docs/public/troubleshooting.md` (the job removes the annotation; manual removal when the job is disabled); verify no document still says the operator removes it
 - [x] 5.5 On a test cluster, annotate a PVC and run `helm upgrade` with a stale size (expect failure, annotation kept), then with the correct size (expect the job to remove the annotation and the pods to come back)
+
+## 6. Fail when the resource migrator is disabled
+
+- [x] 6.1 In `opensearch.pvcResizerGuard` (`_helpers.tpl`), collect the annotated PVC names and, when `.Values.resourceMigration.enabled` is false, add the error from the spec to the mismatch errors (design.md, Decision 6); update the helper comment. Verify in a temporary copy of the chart with `lookup` replaced by stubbed PVCs: disabled with matching sizes fails naming every annotated PVC; disabled with a mismatch gives one failure with both errors; disabled without annotated PVCs passes; enabled behaves as before
+- [x] 6.2 Verify that `helm template` output of `example.yaml` and `external.yaml` is unchanged with the job enabled, and that both still render with `resourceMigration.enabled=false`
+- [x] 6.3 Update `docs/public/installation.md` (resizer job section, `resourceMigration.enabled` description, the upgrade note that suggests disabling the job) and the `docs/public/troubleshooting.md` entry (new error, enable the job, or check the sizes and remove the annotation before the upgrade); verify the documented text matches the `fail` message
+- [ ] 6.4 On a test cluster with an annotated PVC, run `helm upgrade` with `resourceMigration.enabled=false` (expect failure, CR and annotation unchanged), then with it enabled and the correct size (expect success and the annotation removed)

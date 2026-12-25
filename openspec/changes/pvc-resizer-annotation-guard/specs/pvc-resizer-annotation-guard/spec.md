@@ -17,7 +17,7 @@ When an existing PVC of the release (master, data, arbiter, snapshots or curator
 
 #### Scenario: Annotated PVC with matching chart value
 
-- **WHEN** an annotated PVC requests `5Gi` and the chart value for its role is `5Gi`
+- **WHEN** an annotated PVC requests `5Gi`, the chart value for its role is `5Gi` and `resourceMigration.enabled` is `true`
 - **THEN** the render succeeds
 
 #### Scenario: PVC without the annotation
@@ -49,9 +49,30 @@ by `; `.
 
 #### Scenario: One stale value
 
-- **WHEN** exactly one annotated PVC differs from its chart value
+- **WHEN** exactly one annotated PVC differs from its chart value and `resourceMigration.enabled` is `true`
 - **THEN** the error message is `PVC <name> size after resize job is <actual-size> but <parameter> is <chart-size>`
   with nothing appended
+
+### Requirement: Helm render fails when the annotation cannot be removed
+
+When `resourceMigration.enabled` is `false` and at least one PVC that the guard checks carries the
+`pvc-changed-by-job-from` annotation, the render SHALL fail, whether or not the sizes match. The error SHALL name all
+those PVCs and be part of the same failure as any size mismatches, separated from them by `; `.
+
+#### Scenario: Matching sizes with resource migration disabled
+
+- **WHEN** `resourceMigration.enabled` is `false` and annotated PVCs `pvc-opensearch-0` and `pvc-opensearch-1` request the chart value
+- **THEN** the render fails with `resourceMigration.enabled must be true to remove annotation pvc-changed-by-job-from from PVC(s) pvc-opensearch-0, pvc-opensearch-1`
+
+#### Scenario: Stale size with resource migration disabled
+
+- **WHEN** `resourceMigration.enabled` is `false` and an annotated PVC requests a size that differs from the chart value
+- **THEN** one render failure contains both the size mismatch and the resource migration error
+
+#### Scenario: Resource migration disabled without annotated PVCs
+
+- **WHEN** `resourceMigration.enabled` is `false` and no PVC that the guard checks carries the annotation
+- **THEN** the guard does not fail the render
 
 ### Requirement: Guard applies only to the release's own PVCs
 
@@ -121,7 +142,7 @@ annotations and the PVC spec unchanged. The operator SHALL NOT change the annota
 #### Scenario: Resource migration disabled
 
 - **WHEN** `resourceMigration.enabled` is `false`
-- **THEN** the annotation stays on the PVCs until it is removed by hand
+- **THEN** no job removes the annotation, and the guard rejects the deployment while a PVC it checks carries it
 
 ### Requirement: Annotation removal does not depend on StatefulSets
 
