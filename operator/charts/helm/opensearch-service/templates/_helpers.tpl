@@ -1659,8 +1659,9 @@ Mount path for env→file migrated pod secrets (readOnly projected volume).
 
 {{/*
 Fails the render when a PVC changed by the external PVC resizer job (annotation
-'pvc-changed-by-job-from') requests a size that differs from the chart value.
-All PVCs are checked here and all mismatches are reported in one error.
+'pvc-changed-by-job-from') requests a size that differs from the chart value, or when an annotated PVC exists
+and 'resourceMigration.enabled' is false, so nothing would remove the annotation.
+All PVCs are checked here and all problems are reported in one error.
 Sizes are compared as strings (storage is always given in Gi).
 The PVCs are requested one by one by name, instead of listing all PVCs of the namespace.
 Does nothing when no cluster is reachable (helm template, --dry-run) because lookup returns nothing.
@@ -1700,14 +1701,20 @@ Parameters: the root context.
   {{- $pvcs = append $pvcs (dict "name" (printf "pvc-%s-curator" $fullname) "size" (.Values.curator.storage.size | default "1Gi") "parameter" "curator.storage.size") -}}
 {{- end -}}
 {{- $errors := list -}}
+{{- $annotated := list -}}
 {{- range $pvc := $pvcs -}}
   {{- $found := lookup "v1" "PersistentVolumeClaim" $.Release.Namespace $pvc.name -}}
   {{- if hasKey (dig "metadata" "annotations" (dict) $found) "pvc-changed-by-job-from" -}}
+    {{- $annotated = append $annotated $pvc.name -}}
     {{- $actual := dig "spec" "resources" "requests" "storage" "" $found | toString -}}
     {{- if ne $actual (toString $pvc.size) -}}
       {{- $errors = append $errors (printf "PVC %s size after resize job is %s but %s is %s" $pvc.name $actual $pvc.parameter (toString $pvc.size)) -}}
     {{- end -}}
   {{- end -}}
+{{- end -}}
+{{- /* The resource migrator job removes the annotation. Without it the annotation would stay forever. */}}
+{{- if and $annotated (not .Values.resourceMigration.enabled) -}}
+  {{- $errors = append $errors (printf "resourceMigration.enabled must be true to remove annotation pvc-changed-by-job-from from PVC(s) %s" (join ", " $annotated)) -}}
 {{- end -}}
 {{- if $errors -}}
   {{- fail (join "; " $errors) -}}
