@@ -8,7 +8,7 @@
 #     --build-arg PIP_INDEX_URL=<mirror>/api/pypi/simple \
 #     --build-arg GOPROXY=<mirror>/api/go \
 #     -t qubership-opensearch-curator .
-FROM --platform=$BUILDPLATFORM golang:1.27.1-alpine3.24 as builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24 as builder
 ARG BUILDPLATFORM
 ARG TARGETOS
 ARG TARGETARCH
