@@ -223,6 +223,12 @@
     * [Stack trace](#stack-trace-35)
     * [How to solve](#how-to-solve-38)
     * [Recommendations](#recommendations-36)
+  * [Deployment Fails Because PVC Was Changed by the PVC Resizer Job](#deployment-fails-because-pvc-was-changed-by-the-pvc-resizer-job)
+    * [Description](#description-39)
+    * [Alerts](#alerts-38)
+    * [Stack trace](#stack-trace-36)
+    * [How to solve](#how-to-solve-39)
+    * [Recommendations](#recommendations-37)
 <!-- TOC -->
 
 ## Cluster Health
@@ -1850,3 +1856,45 @@ customization treats `phase: BackingOff` as `Degraded`. Re-sync the application,
 * Install the DBaaS CRD and DBaaS Operator before OpenSearch, and re-run `helm upgrade` if the CRD is installed later.
 * Do not use the `/api/v1/dbaas/adapter/physical_database/force_registration` endpoint in declarative mode. It is not
   registered and returns `404`.
+
+## Deployment Fails Because PVC Was Changed by the PVC Resizer Job
+
+### Description
+
+An external PVC resizer job replaced an OpenSearch PVC with a new size and recorded the previous size in the
+`pvc-changed-by-job-from` annotation. The Helm render is rejected before anything is changed in the cluster if the
+deployment parameter that holds the size still contains the old value, or if `resourceMigration.enabled` is `false`, so
+nothing would remove the annotation. The OpenSearch StatefulSets and Deployments remain scaled to 0 until the deployment
+succeeds.
+
+### Alerts
+
+Not applicable
+
+### Stack trace
+
+```text
+Error: PVC pvc-opensearch-master-0 size after resize job is 10Gi but opensearch.master.persistence.size is 5Gi
+```
+
+```text
+Error: resourceMigration.enabled must be true to remove annotation pvc-changed-by-job-from from PVC(s) pvc-opensearch-master-0
+```
+
+One error lists all problems, separated by semicolons.
+
+### How to solve
+
+1. Set every size parameter named in the error message (for example, `opensearch.master.persistence.size`) to the size
+   its PVC actually requests. The requested size is shown in the message and can be checked with
+   `kubectl get pvc <pvc-name> -n <namespace> -o jsonpath='{.spec.resources.requests.storage}'`.
+2. Set `resourceMigration.enabled` to `true`, so that the pre-deploy resource migration job removes the
+   `pvc-changed-by-job-from` annotation from the PVCs. If the job has to stay disabled, make sure that the size
+   parameters match the PVCs and remove the annotation before the deployment with
+   `kubectl annotate pvc <pvc-name> -n <namespace> pvc-changed-by-job-from-`. The chart then does not check these PVCs.
+3. Run the deployment again.
+
+### Recommendations
+
+For more details, refer to the
+[Persistent Volume Extension and Reduction](installation.md#persistent-volume-extension-and-reduction) section of the Installation Guide.

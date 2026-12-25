@@ -166,7 +166,7 @@ of the following components:
 | `OpenSearch client nodes`     | `opensearch.client`  | The edge nodes that accept client REST and transport traffic.                                                                                                                                                                                                                                                               |
 | `OpenSearch arbiter nodes`    | `opensearch.arbiter` | Optional cluster manager vote nodes that stabilize the cluster if the `master` nodes go down; they are installed on Kubernetes nodes different from the `master` nodes.                                                                                                                                                     |
 | `tls-init` job                | `global.tls`         | Pre-deploy job (Helm `pre-install`/`pre-upgrade` hook) that generates the development TLS certificates when `global.tls.generateCerts` is enabled and `cert-manager` is not used.                                                                                                                                           |
-| Pre-deploy migration jobs     |                      | Pre-deploy hook jobs that prepare an existing cluster before the new release: the owner-reference migrator (`groupMigration.enabled`), the resource migrator that syncs the StatefulSet PVC annotations on upgrade (`resourceMigration.enabled`) and the 1.x indices migrator for the upgrade to 3.x (`migration.enabled`). |
+| Pre-deploy migration jobs     |                      | Pre-deploy hook jobs that prepare an existing cluster before the new release: the owner-reference migrator (`groupMigration.enabled`), the resource migrator that syncs the StatefulSet PVC annotations on upgrade and removes the PVC resizer job annotation (`resourceMigration.enabled`) and the 1.x indices migrator for the upgrade to 3.x (`migration.enabled`). |
 
 In addition to the core components, the same application ships the following supplementary services. Each one has its
 own `enabled` flag, so a deployment enables only the services it needs:
@@ -571,6 +571,52 @@ If you have already changed the Helm values (or the PVC spec) to a smaller size 
    storage provider documentation. In many cases, manually editing the PVC to restore the correct larger
    `spec.resources.requests.storage` and ensuring the Persistent Volume capacity is unchanged can recover the
    state. Do not reduce the actual volume capacity on the storage backend.
+
+**Persistent Volume replacement by an external PVC resizer job**
+
+An external PVC resizer job can replace OpenSearch PVCs with a new size, larger or smaller. The job records the
+previous size in the `pvc-changed-by-job-from` annotation of each replaced PVC and leaves the OpenSearch
+StatefulSets and Deployments scaled to 0. The rolling update deployment that follows brings the pods back.
+
+The deployment must be run with the persistence size parameters already set to the new size. To protect against a stale
+value, the Helm chart looks up the OpenSearch and curator PVCs in the release namespace while rendering. If a PVC has
+the `pvc-changed-by-job-from` annotation and its `spec.resources.requests.storage` differs from the size in the chart
+values, the render fails and nothing is changed in the cluster:
+
+```text
+Error: PVC <pvc-name> size after resize job is <actual-size> but <parameter> is <chart-size>
+```
+
+All PVCs are checked at once. If several of them have a stale size, one error lists every one of them, separated by semicolons.
+
+The check covers the following PVCs and parameters:
+
+| PVC                                          | Parameter                           |
+|----------------------------------------------|-------------------------------------|
+| `pvc-<master-statefulset>-<n>`               | `opensearch.master.persistence.size`  |
+| `pvc-<release-fullname>-data-<n>`            | `opensearch.data.persistence.size`    |
+| `pvc-<release-fullname>-arbiter-<n>`         | `opensearch.arbiter.persistence.size` |
+| `pvc-<release-fullname>-snapshots`           | `opensearch.snapshots.size`           |
+| `pvc-<release-fullname>-curator`             | `curator.storage.size`                |
+
+Sizes are compared as strings, so specify them in `Gi` (for example, `5Gi`). PVCs that the chart does not currently
+create are not checked. To fix the error, set each parameter named in the message to the size of its PVC and run the
+deployment again. The deployer needs permission to get PVCs in the release namespace.
+
+After the chart has rendered, the [resource migration](#resource-migration) job removes the annotation from the PVCs in
+the release namespace. If `resourceMigration.enabled` is `false`, nothing removes it, so the render fails for annotated
+PVCs even when their sizes match:
+
+```text
+Error: resourceMigration.enabled must be true to remove annotation pvc-changed-by-job-from from PVC(s) <pvc-names>
+```
+
+Set `resourceMigration.enabled` to `true`. If the job has to stay disabled, make sure that the size parameters match the
+PVCs and remove the annotation before the deployment. The chart then does not check these PVCs.
+
+```bash
+kubectl annotate pvc <pvc-name> -n <namespace> pvc-changed-by-job-from-
+```
 
 According to the specified parameters, the `Pod Scheduler` distributes pods to the necessary Kubernetes nodes. For more information, refer to [Pod Scheduler](#pod-scheduler) section.
 
@@ -1992,7 +2038,7 @@ Where:
 
 | Parameter                                      | Type    | Mandatory | Default value | Description                                                                                                                |
 |------------------------------------------------|---------|-----------|---------------|----------------------------------------------------------------------------------------------------------------------------|
-| `resourceMigration.enabled`                    | boolean | no        | true          | Enables the resource migration pre-upgrade hook job.                                                                       |
+| `resourceMigration.enabled`                    | boolean | no        | true          | Enables the resource migration pre-install and pre-upgrade hook job. Must be `true` if PVCs have the resizer annotation.   |
 | `resourceMigration.resources.requests.cpu`     | string  | no        | 20m           | The minimum number of CPUs the resource migration container should use.                                                    |
 | `resourceMigration.resources.requests.memory`  | string  | no        | 64Mi          | The minimum amount of memory the resource migration container should use.                                                  |
 | `resourceMigration.resources.limits.cpu`       | string  | no        | 100m          | The maximum number of CPUs the resource migration container should use.                                                    |
@@ -2496,9 +2542,11 @@ To handle this automatically, the chart includes a **resource migration** pre-up
 `--cascade=orphan`, preserving the running pods while allowing the new StatefulSet to be created with the
 correct 2.x spec.
 
-No manual intervention is required as long as `resourceMigration.enabled` is `true`. If you prefer to handle
+No manual intervention is required as long as `resourceMigration.enabled` is `true`. The same job also removes the
+`pvc-changed-by-job-from` annotation set by an external PVC resizer job, see
+[Persistent Volume Extension and Reduction](#persistent-volume-extension-and-reduction). If you prefer to handle
 the StatefulSet cleanup manually, set `resourceMigration.enabled: false` and delete the affected StatefulSets
-yourself before upgrading:
+yourself before upgrading. With the job disabled, the deployment fails while PVCs carry that annotation.
 
 ```bash
 kubectl -n <namespace> delete statefulset <statefulset-name> --cascade=orphan
@@ -2517,6 +2565,11 @@ running pods while allowing Helm to recreate the StatefulSet with the correct 2.
 The job iterates over all configured OpenSearch StatefulSets (master, data, arbiter depending on deployment
 topology). If a StatefulSet does not exist or does not contain the `node.master` environment variable, it is
 skipped.
+
+The job also removes the `pvc-changed-by-job-from` annotation from the PVCs in the release namespace, even when no
+StatefulSet exists. The PVC sizes are already checked when the chart is rendered, see
+[Persistent Volume Extension and Reduction](#persistent-volume-extension-and-reduction). If the job cannot list or
+patch the PVCs, the deployment fails.
 
 ### Migration From OpenDistro Elasticsearch
 

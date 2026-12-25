@@ -1656,3 +1656,67 @@ Mount path for env→file migrated pod secrets (readOnly projected volume).
 {{- define "opensearch.podSecretsMountPath" -}}
 {{- printf "/etc/secrets/%s-pod-secrets" .service -}}
 {{- end -}}
+
+{{/*
+Fails the render when a PVC changed by the external PVC resizer job (annotation
+'pvc-changed-by-job-from') requests a size that differs from the chart value, or when an annotated PVC exists
+and 'resourceMigration.enabled' is false, so nothing would remove the annotation.
+All PVCs are checked here and all problems are reported in one error.
+Sizes are compared as strings (storage is always given in Gi).
+The PVCs are requested one by one by name, instead of listing all PVCs of the namespace.
+Does nothing when no cluster is reachable (helm template, --dry-run) because lookup returns nothing.
+
+Keep the conditions and names in sync with the templates that create or use these PVCs:
+master-pvc.yaml, master-sts.yaml, data-pvc.yaml, data-sts.yaml, arbiter-pvc.yaml,
+arbiter-sts.yaml, snapshots-pvc.yaml and curator-pvc.yaml.
+
+Parameters: the root context.
+*/}}
+{{- define "opensearch.pvcResizerGuard" -}}
+{{- $fullname := include "opensearch.fullname" . -}}
+{{- $external := .Values.global.externalOpensearch.enabled -}}
+{{- $opensearch := .Values.opensearch -}}
+{{- $statefulSets := list -}}
+{{- if and (not $external) $opensearch.master.enabled -}}
+  {{- $statefulSets = append $statefulSets (dict "name" (include "master-nodes" .) "replicas" (include "opensearch.master.replicas" .) "persistence" $opensearch.master.persistence "parameter" "opensearch.master.persistence.size") -}}
+{{- end -}}
+{{- if eq (include "opensearch.useDataNodes" .) "true" -}}
+  {{- $statefulSets = append $statefulSets (dict "name" (printf "%s-data" $fullname) "replicas" (include "opensearch.data.replicas" .) "persistence" $opensearch.data.persistence "parameter" "opensearch.data.persistence.size") -}}
+{{- end -}}
+{{- if and (not $external) $opensearch.arbiter.enabled -}}
+  {{- $statefulSets = append $statefulSets (dict "name" (printf "%s-arbiter" $fullname) "replicas" (include "opensearch.arbiter.replicas" .) "persistence" $opensearch.arbiter.persistence "parameter" "opensearch.arbiter.persistence.size") -}}
+{{- end -}}
+{{- $pvcs := list -}}
+{{- range $sts := $statefulSets -}}
+  {{- if and $sts.persistence.enabled (or (not $sts.persistence.existingClaim) $sts.persistence.persistentVolumes) -}}
+    {{- range $ordinal := until (int (default 0 $sts.replicas)) -}}
+      {{- $pvcs = append $pvcs (dict "name" (printf "pvc-%s-%d" $sts.name $ordinal) "size" $sts.persistence.size "parameter" $sts.parameter) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if and (not $external) $opensearch.snapshots.enabled (not $opensearch.snapshots.persistentVolumeClaim) (not $opensearch.snapshots.s3.enabled) -}}
+  {{- $pvcs = append $pvcs (dict "name" (printf "pvc-%s-snapshots" $fullname) "size" ($opensearch.snapshots.size | default "1Gi") "parameter" "opensearch.snapshots.size") -}}
+{{- end -}}
+{{- if and .Values.curator.enabled (or (not $opensearch.snapshots.enabled) $opensearch.snapshots.s3.enabled) (not .Values.curator.storage.persistentVolumeClaim) -}}
+  {{- $pvcs = append $pvcs (dict "name" (printf "pvc-%s-curator" $fullname) "size" (.Values.curator.storage.size | default "1Gi") "parameter" "curator.storage.size") -}}
+{{- end -}}
+{{- $errors := list -}}
+{{- $annotated := list -}}
+{{- range $pvc := $pvcs -}}
+  {{- $found := lookup "v1" "PersistentVolumeClaim" $.Release.Namespace $pvc.name -}}
+  {{- if hasKey (dig "metadata" "annotations" (dict) $found) "pvc-changed-by-job-from" -}}
+    {{- $annotated = append $annotated $pvc.name -}}
+    {{- $actual := dig "spec" "resources" "requests" "storage" "" $found | toString -}}
+    {{- if ne $actual (toString $pvc.size) -}}
+      {{- $errors = append $errors (printf "PVC %s size after resize job is %s but %s is %s" $pvc.name $actual $pvc.parameter (toString $pvc.size)) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- /* The resource migrator job removes the annotation. Without it the annotation would stay forever. */}}
+{{- if and $annotated (not .Values.resourceMigration.enabled) -}}
+  {{- $errors = append $errors (printf "resourceMigration.enabled must be true to remove annotation pvc-changed-by-job-from from PVC(s) %s" (join ", " $annotated)) -}}
+{{- end -}}
+{{- if $errors -}}
+  {{- fail (join "; " $errors) -}}
+{{- end -}}
+{{- end -}}
