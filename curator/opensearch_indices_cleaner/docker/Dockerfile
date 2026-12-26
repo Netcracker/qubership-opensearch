@@ -7,7 +7,7 @@
 #     --build-arg APK_REPO=<mirror>/alpine \
 #     --build-arg PIP_INDEX_URL=<mirror>/api/pypi/simple \
 #     -t qubership-opensearch-indices-cleaner .
-FROM python:3.14-alpine3.24
+FROM python:3.14-alpine3.24@sha256:648478d95d4e8bc6962522ad90027fbef3ffce2cfe17f964138dfab8f2c5b6c7
 
 ARG APK_REPO=""
 ARG PIP_INDEX_URL=https://pypi.org/simple

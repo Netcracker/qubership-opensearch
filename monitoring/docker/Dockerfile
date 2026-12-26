@@ -7,7 +7,7 @@
 #     --build-arg APK_REPO=<mirror>/alpine \
 #     --build-arg PIP_INDEX_URL=<mirror>/api/pypi/simple \
 #     -t qubership-opensearch-monitoring .
-FROM telegraf:1.40-alpine
+FROM telegraf:1.40-alpine@sha256:cf86d98a43dc341ef551f0ed9e7d0e77363ef8be1de2fb6de4fb4103fb415da1
 
 ARG APK_REPO=""
 ARG PIP_INDEX_URL=https://pypi.org/simple
