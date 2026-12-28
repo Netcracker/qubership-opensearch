@@ -4,7 +4,28 @@
     "schedule:weekly",
     "github>Netcracker/renovate-config:apm"
   ],
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "platformAutomerge": false,
   "packageRules": [
+    {
+      "description": "Keep plain semver tags for container images: never pin a digest",
+      "matchDatasources": [
+        "docker"
+      ],
+      "pinDigests": false
+    },
+    {
+      "description": "Never raise digest-only updates for container images",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchUpdateTypes": [
+        "digest",
+        "pinDigest"
+      ],
+      "enabled": false
+    },
     {
       "description": "Update Go version everywhere at once: build image, go.mod and GitHub Actions workflows",
       "groupName": "Go",
@@ -21,6 +42,11 @@
         "actions/go-versions",
         "actions/setup-go"
       ]
+    },
+    {
+      "description": ["Automerge non-major updates after all checks pass; major updates still need a manual review"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "pinDigest"],
+      "automerge": true
     }
   ],
   "customManagers": [

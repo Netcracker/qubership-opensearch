@@ -7,7 +7,7 @@
 #     --build-arg APK_REPO=<mirror>/alpine \
 #     --build-arg PIP_INDEX_URL=<mirror>/api/pypi/simple \
 #     -t qubership-opensearch-integration-tests .
-FROM ghcr.io/netcracker/qubership-docker-integration-tests:0.6.5@sha256:7f4070248d6b76d647dbf07b99a23d17c53786526ca85182d5627c2a0aa50d3e
+FROM ghcr.io/netcracker/qubership-docker-integration-tests:0.6.5
 USER root
 
 ARG APK_REPO=""

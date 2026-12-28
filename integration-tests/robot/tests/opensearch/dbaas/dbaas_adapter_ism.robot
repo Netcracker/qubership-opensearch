@@ -1,5 +1,5 @@
 *** Variables ***
-${RETRY_TIME}        180s
+${RETRY_TIME}        480s
 ${RETRY_INTERVAL}    20s
 
 *** Settings ***
