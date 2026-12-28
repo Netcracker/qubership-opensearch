@@ -1,6 +1,6 @@
 module github.com/Netcracker/qubership-opensearch/operator
 
-go 1.26.4
+go 1.27
 
 require (
 	github.com/go-logr/logr v1.4.4
@@ -10,9 +10,9 @@ require (
 	github.com/onsi/ginkgo v1.16.5
 	github.com/onsi/gomega v1.39.1
 	gopkg.in/yaml.v3 v3.0.1
-	k8s.io/api v0.35.0
+	k8s.io/api v0.35.12
 	k8s.io/apimachinery v0.37.0
-	k8s.io/client-go v0.35.0
+	k8s.io/client-go v0.35.12
 	k8s.io/utils v0.0.0-20260707023825-cf1189d6abe3
 	sigs.k8s.io/controller-runtime v0.23.3
 )
