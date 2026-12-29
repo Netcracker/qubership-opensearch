@@ -565,16 +565,7 @@ previous size in the `pvc-changed-by-job-from` annotation of each replaced PVC a
 StatefulSets and Deployments scaled to 0. The rolling update deployment that follows brings the pods back.
 
 The deployment must be run with the persistence size parameters already set to the new size. To protect against a stale
-value, the Helm chart looks up the OpenSearch and curator PVCs in the release namespace while rendering. If a PVC has
-the `pvc-changed-by-job-from` annotation and its `spec.resources.requests.storage` differs from the size in the chart
-values, the render fails and nothing is changed in the cluster:
-
-```text
-Error: PVC <pvc-name> size after resize job is <actual-size> but <parameter> is <chart-size>
-```
-
-All PVCs are checked at once. If several of them have a stale size, one error lists every one of them, separated by semicolons.
-
+value, the Helm chart checks the annotated PVCs while rendering and fails before anything is changed in the cluster.
 The check covers the following PVCs and parameters:
 
 | PVC                                          | Parameter                           |
@@ -586,23 +577,14 @@ The check covers the following PVCs and parameters:
 | `pvc-<release-fullname>-curator`             | `curator.storage.size`                |
 
 Sizes are compared as strings, so specify them in `Gi` (for example, `5Gi`). PVCs that the chart does not currently
-create are not checked. To fix the error, set each parameter named in the message to the size of its PVC and run the
-deployment again. The deployer needs permission to get PVCs in the release namespace.
+create are not checked. The deployer needs permission to get PVCs in the release namespace.
 
 After the chart has rendered, the [resource migration](#resource-migration) job removes the annotation from the PVCs in
-the release namespace. If `resourceMigration.enabled` is `false`, nothing removes it, so the render fails for annotated
-PVCs even when their sizes match:
+the release namespace, so `resourceMigration.enabled` must be `true` if PVCs have the annotation.
 
-```text
-Error: resourceMigration.enabled must be true to remove annotation pvc-changed-by-job-from from PVC(s) <pvc-names>
-```
-
-Set `resourceMigration.enabled` to `true`. If the job has to stay disabled, make sure that the size parameters match the
-PVCs and remove the annotation before the deployment. The chart then does not check these PVCs.
-
-```bash
-kubectl annotate pvc <pvc-name> -n <namespace> pvc-changed-by-job-from-
-```
+For the error messages and how to fix them, see
+[Deployment Fails Because PVC Was Changed by the PVC Resizer Job](troubleshooting.md#deployment-fails-because-pvc-was-changed-by-the-pvc-resizer-job)
+in the Troubleshooting Guide.
 
 According to the specified parameters, the `Pod Scheduler` distributes pods to the necessary Kubernetes nodes. For more information, refer to [Pod Scheduler](#pod-scheduler) section.
 
