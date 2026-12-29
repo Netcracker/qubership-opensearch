@@ -1658,7 +1658,7 @@ Mount path for env→file migrated pod secrets (readOnly projected volume).
 {{- end -}}
 
 {{/*
-Returns the PVCs of one StatefulSet that the PVC resizer guard has to check, as JSON: {"items": [...]}.
+Returns the PVCs of one StatefulSet that the PVC resizer guard has to check, as a JSON list.
 The list is empty if persistence is disabled, or if the user supplies the claim without static persistent volumes.
 
 Parameters: dict with "name" (StatefulSet name), "replicas", "persistence" (the role's persistence values) and
@@ -1671,7 +1671,7 @@ Parameters: dict with "name" (StatefulSet name), "replicas", "persistence" (the 
     {{- $pvcs = append $pvcs (dict "name" (printf "pvc-%s-%d" $.name $ordinal) "size" $.persistence.size "parameter" $.parameter) -}}
   {{- end -}}
 {{- end -}}
-{{- dict "items" $pvcs | toJson -}}
+{{- $pvcs | toJson -}}
 {{- end -}}
 
 {{/*
@@ -1696,15 +1696,15 @@ Parameters: the root context.
 {{- $pvcs := list -}}
 {{- if and (not $external) $opensearch.master.enabled -}}
   {{- $sts := dict "name" (include "master-nodes" .) "replicas" (include "opensearch.master.replicas" .) "persistence" $opensearch.master.persistence "parameter" "opensearch.master.persistence.size" -}}
-  {{- $pvcs = concat $pvcs (include "opensearch.statefulSetPvcs" $sts | fromJson).items -}}
+  {{- $pvcs = concat $pvcs (include "opensearch.statefulSetPvcs" $sts | fromJsonArray) -}}
 {{- end -}}
 {{- if eq (include "opensearch.useDataNodes" .) "true" -}}
   {{- $sts := dict "name" (printf "%s-data" $fullname) "replicas" (include "opensearch.data.replicas" .) "persistence" $opensearch.data.persistence "parameter" "opensearch.data.persistence.size" -}}
-  {{- $pvcs = concat $pvcs (include "opensearch.statefulSetPvcs" $sts | fromJson).items -}}
+  {{- $pvcs = concat $pvcs (include "opensearch.statefulSetPvcs" $sts | fromJsonArray) -}}
 {{- end -}}
 {{- if and (not $external) $opensearch.arbiter.enabled -}}
   {{- $sts := dict "name" (printf "%s-arbiter" $fullname) "replicas" (include "opensearch.arbiter.replicas" .) "persistence" $opensearch.arbiter.persistence "parameter" "opensearch.arbiter.persistence.size" -}}
-  {{- $pvcs = concat $pvcs (include "opensearch.statefulSetPvcs" $sts | fromJson).items -}}
+  {{- $pvcs = concat $pvcs (include "opensearch.statefulSetPvcs" $sts | fromJsonArray) -}}
 {{- end -}}
 {{- if and (not $external) $opensearch.snapshots.enabled (not $opensearch.snapshots.persistentVolumeClaim) (not $opensearch.snapshots.s3.enabled) -}}
   {{- $pvcs = append $pvcs (dict "name" (printf "pvc-%s-snapshots" $fullname) "size" ($opensearch.snapshots.size | default "1Gi") "parameter" "opensearch.snapshots.size") -}}
