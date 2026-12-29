@@ -523,6 +523,8 @@ chown -R 1000:1000 /mnt/data/<pv-name>
 You also need to specify node names through `opensearch.master.persistence.nodes`, `opensearch.arbiter.persistence.nodes`, or `opensearch.data.persistence.nodes` parameter in the same order
 in which the Persistent Volumes are specified so that OpenSearch pods are assigned to these nodes.
 
+According to the specified parameters, the `Pod Scheduler` distributes pods to the necessary Kubernetes nodes. For more information, refer to [Pod Scheduler](#pod-scheduler) section.
+
 #### Persistent Volume Extension and Reduction
 
 **Applicability**: PVC size extension is applicable only for the **joint** installation scheme, where master and data roles are on the same nodes.
@@ -585,8 +587,6 @@ the release namespace, so `resourceMigration.enabled` must be `true` if PVCs hav
 For the error messages and how to fix them, see
 [Deployment Fails Because PVC Was Changed by the PVC Resizer Job](troubleshooting.md#deployment-fails-because-pvc-was-changed-by-the-pvc-resizer-job)
 in the Troubleshooting Guide.
-
-According to the specified parameters, the `Pod Scheduler` distributes pods to the necessary Kubernetes nodes. For more information, refer to [Pod Scheduler](#pod-scheduler) section.
 
 ### Installation Modes
 
