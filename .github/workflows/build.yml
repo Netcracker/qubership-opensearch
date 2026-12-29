@@ -81,7 +81,7 @@ jobs:
 
   multiplatform_build:
     needs: prechecks
-    uses: Netcracker/platform-ci-toolkit/.github/workflows/docker-buildx.yml@fa6db070b85f99a92223b3da4094456919c37ecd
+    uses: Netcracker/platform-ci-toolkit/.github/workflows/docker-buildx.yml@40c375509fafff2bf1e95d551096d0d0e8701868
     permissions:
       contents: read
       packages: write
