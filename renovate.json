@@ -1,9 +1,13 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "schedule:weekly",
+    "github>Netcracker/renovate-config:base",
+    "github>Netcracker/renovate-config:github-actions",
+    "github>Netcracker/renovate-config:netcracker-dependencies",
+    "github>Netcracker/renovate-config:annotated-versions",
     "github>Netcracker/renovate-config:apm"
   ],
+  "rebaseWhen": "behind-base-branch",
   "automergeType": "pr",
   "automergeStrategy": "squash",
   "platformAutomerge": false,
@@ -42,6 +46,16 @@
         "actions/go-versions",
         "actions/setup-go"
       ]
+    },
+    {
+      "description": [
+        "Keep the Python Docker base images on the current Python 3.13 line: allow 3.13.x patch updates",
+        "and digest updates while restricting major and minor version upgrades."
+      ],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["python"],
+      "matchUpdateTypes": ["minor", "major"],
+      "enabled": false
     },
     {
       "description": ["Automerge non-major updates after all checks pass; major updates still need a manual review"],
