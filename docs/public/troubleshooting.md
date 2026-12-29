@@ -1878,7 +1878,7 @@ Error: PVC pvc-opensearch-master-0 size after resize job is 10Gi but opensearch.
 ```
 
 ```text
-Error: resourceMigration.enabled must be true to remove annotation pvc-changed-by-job-from from PVC(s) pvc-opensearch-master-0
+Error: resourceMigration.enabled must be true to remove annotation pvc-changed-by-job-from from PVCs
 ```
 
 One error lists all problems, separated by semicolons.
@@ -1890,8 +1890,14 @@ One error lists all problems, separated by semicolons.
    `kubectl get pvc <pvc-name> -n <namespace> -o jsonpath='{.spec.resources.requests.storage}'`.
 2. Set `resourceMigration.enabled` to `true`, so that the pre-deploy resource migration job removes the
    `pvc-changed-by-job-from` annotation from the PVCs. If the job has to stay disabled, make sure that the size
-   parameters match the PVCs and remove the annotation before the deployment with
-   `kubectl annotate pvc <pvc-name> -n <namespace> pvc-changed-by-job-from-`. The chart then does not check these PVCs.
+   parameters match the PVCs and remove the annotation before the deployment. The chart then does not check these PVCs.
+   PVCs that have the annotation show a value in the `CHANGED_FROM` column of the first command:
+
+   ```bash
+   kubectl get pvc -n <namespace> -o custom-columns='NAME:.metadata.name,CHANGED_FROM:.metadata.annotations.pvc-changed-by-job-from'
+   kubectl annotate pvc <pvc-name> -n <namespace> pvc-changed-by-job-from-
+   ```
+
 3. Run the deployment again.
 
 ### Recommendations
