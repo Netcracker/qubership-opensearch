@@ -76,7 +76,7 @@ jobs:
           fi
 
       - name: Create tags for images
-        uses: netcracker/qubership-workflow-hub/actions/metadata-action@0eefd4976131d113c986281eed8bc642b6da303d  # v2.8.1
+        uses: netcracker/qubership-workflow-hub/actions/metadata-action@cf536587a99a23b3614aa4db4bdbf13cf36059b6  # v2.8.3
         id: meta
         with:
           default-template: "{{ref-name}}"
@@ -87,7 +87,7 @@ jobs:
 
       - name: Set opensearch Major Version
         id: set-opensearch-major-version
-        uses: netcracker/qubership-workflow-hub/actions/metadata-action@0eefd4976131d113c986281eed8bc642b6da303d  # v2.8.1
+        uses: netcracker/qubership-workflow-hub/actions/metadata-action@cf536587a99a23b3614aa4db4bdbf13cf36059b6  # v2.8.3
         with:
           ref: ${{ env.OPENSEARCH_VERSION }}
           default-template: "{{ref-name}}"
@@ -113,7 +113,7 @@ jobs:
           IMAGE_TAG="${OPENSEARCH_CUSTOM_IMAGE,,}"
           echo "IMAGE_TAG=${IMAGE_TAG#*:}" >> "$GITHUB_ENV"
       - name: Docker
-        uses: netcracker/qubership-workflow-hub/actions/docker-action@0eefd4976131d113c986281eed8bc642b6da303d  # v2.8.1
+        uses: netcracker/qubership-workflow-hub/actions/docker-action@cf536587a99a23b3614aa4db4bdbf13cf36059b6  # v2.8.3
         with:
           ref: ${{ env.INTEGRATION_BUILD_BRANCH }}
           dry-run: false
@@ -127,7 +127,7 @@ jobs:
 
   Opensearch-Pipeline:
     needs: [build]
-    uses: Netcracker/qubership-test-pipelines/.github/workflows/opensearch.yaml@e1905f040398e9ae733b0cefa7e7793b6204ecfe # v1.16.0
+    uses: Netcracker/qubership-test-pipelines/.github/workflows/opensearch.yaml@47f21b45831991a2bf46eb82db1da26e6b748761 # v1.21.2
     with:
       service_branch: 'feature/integration-build'
       pipeline_branch: '4cb7d7c09d0205268066b130c8c6205d9232507b' #this value must match the value after '@' in 'uses'
