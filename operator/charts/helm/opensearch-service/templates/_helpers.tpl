@@ -1658,6 +1658,23 @@ Mount path for env→file migrated pod secrets (readOnly projected volume).
 {{- end -}}
 
 {{/*
+Returns the PVCs of one StatefulSet that the PVC resizer guard has to check, as JSON: {"items": [...]}.
+The list is empty if persistence is disabled, or if the user supplies the claim without static persistent volumes.
+
+Parameters: dict with "name" (StatefulSet name), "replicas", "persistence" (the role's persistence values) and
+"parameter" (name of the chart parameter that holds the size).
+*/}}
+{{- define "opensearch.statefulSetPvcs" -}}
+{{- $pvcs := list -}}
+{{- if and .persistence.enabled (or (not .persistence.existingClaim) .persistence.persistentVolumes) -}}
+  {{- range $ordinal := until (int (default 0 .replicas)) -}}
+    {{- $pvcs = append $pvcs (dict "name" (printf "pvc-%s-%d" $.name $ordinal) "size" $.persistence.size "parameter" $.parameter) -}}
+  {{- end -}}
+{{- end -}}
+{{- dict "items" $pvcs | toJson -}}
+{{- end -}}
+
+{{/*
 Fails the render when a PVC changed by the external PVC resizer job (annotation
 'pvc-changed-by-job-from') requests a size that differs from the chart value, or when an annotated PVC exists
 and 'resourceMigration.enabled' is false, so nothing would remove the annotation.
@@ -1676,23 +1693,18 @@ Parameters: the root context.
 {{- $fullname := include "opensearch.fullname" . -}}
 {{- $external := .Values.global.externalOpensearch.enabled -}}
 {{- $opensearch := .Values.opensearch -}}
-{{- $statefulSets := list -}}
+{{- $pvcs := list -}}
 {{- if and (not $external) $opensearch.master.enabled -}}
-  {{- $statefulSets = append $statefulSets (dict "name" (include "master-nodes" .) "replicas" (include "opensearch.master.replicas" .) "persistence" $opensearch.master.persistence "parameter" "opensearch.master.persistence.size") -}}
+  {{- $sts := dict "name" (include "master-nodes" .) "replicas" (include "opensearch.master.replicas" .) "persistence" $opensearch.master.persistence "parameter" "opensearch.master.persistence.size" -}}
+  {{- $pvcs = concat $pvcs (include "opensearch.statefulSetPvcs" $sts | fromJson).items -}}
 {{- end -}}
 {{- if eq (include "opensearch.useDataNodes" .) "true" -}}
-  {{- $statefulSets = append $statefulSets (dict "name" (printf "%s-data" $fullname) "replicas" (include "opensearch.data.replicas" .) "persistence" $opensearch.data.persistence "parameter" "opensearch.data.persistence.size") -}}
+  {{- $sts := dict "name" (printf "%s-data" $fullname) "replicas" (include "opensearch.data.replicas" .) "persistence" $opensearch.data.persistence "parameter" "opensearch.data.persistence.size" -}}
+  {{- $pvcs = concat $pvcs (include "opensearch.statefulSetPvcs" $sts | fromJson).items -}}
 {{- end -}}
 {{- if and (not $external) $opensearch.arbiter.enabled -}}
-  {{- $statefulSets = append $statefulSets (dict "name" (printf "%s-arbiter" $fullname) "replicas" (include "opensearch.arbiter.replicas" .) "persistence" $opensearch.arbiter.persistence "parameter" "opensearch.arbiter.persistence.size") -}}
-{{- end -}}
-{{- $pvcs := list -}}
-{{- range $sts := $statefulSets -}}
-  {{- if and $sts.persistence.enabled (or (not $sts.persistence.existingClaim) $sts.persistence.persistentVolumes) -}}
-    {{- range $ordinal := until (int (default 0 $sts.replicas)) -}}
-      {{- $pvcs = append $pvcs (dict "name" (printf "pvc-%s-%d" $sts.name $ordinal) "size" $sts.persistence.size "parameter" $sts.parameter) -}}
-    {{- end -}}
-  {{- end -}}
+  {{- $sts := dict "name" (printf "%s-arbiter" $fullname) "replicas" (include "opensearch.arbiter.replicas" .) "persistence" $opensearch.arbiter.persistence "parameter" "opensearch.arbiter.persistence.size" -}}
+  {{- $pvcs = concat $pvcs (include "opensearch.statefulSetPvcs" $sts | fromJson).items -}}
 {{- end -}}
 {{- if and (not $external) $opensearch.snapshots.enabled (not $opensearch.snapshots.persistentVolumeClaim) (not $opensearch.snapshots.s3.enabled) -}}
   {{- $pvcs = append $pvcs (dict "name" (printf "pvc-%s-snapshots" $fullname) "size" ($opensearch.snapshots.size | default "1Gi") "parameter" "opensearch.snapshots.size") -}}
