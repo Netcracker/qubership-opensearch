@@ -1,4 +1,4 @@
-ARG OPENSEARCH_BASE='opensearchproject/opensearch:2.19.8'
+ARG OPENSEARCH_BASE='opensearchproject/opensearch:2.19.9'
 
 FROM $OPENSEARCH_BASE
 
