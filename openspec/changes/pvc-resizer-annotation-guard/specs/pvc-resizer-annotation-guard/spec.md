@@ -38,8 +38,8 @@ When an existing PVC of the release (master, data, arbiter, snapshots or curator
 ### Requirement: One render failure reports every stale PVC
 
 When several PVCs of the release have a stale chart value, the render SHALL fail once with an error that contains the
-message `PVC <name> size after resize job is <actual-size> but <parameter> is <chart-size>` for each of them, separated
-by `; `.
+message `PVC <name> size after resize job is <actual-size> but <parameter> is <chart-size>` for each of them, each on a
+separate line.
 
 #### Scenario: Stale values for several components
 
@@ -57,7 +57,7 @@ by `; `.
 
 When `resourceMigration.enabled` is `false` and at least one PVC that the guard checks carries the
 `pvc-changed-by-job-from` annotation, the render SHALL fail, whether or not the sizes match. The error SHALL NOT list
-PVC names and SHALL be part of the same failure as any size mismatches, separated from them by `; `.
+PVC names and SHALL be part of the same failure as any size mismatches, on a separate line.
 
 #### Scenario: Matching sizes with resource migration disabled
 

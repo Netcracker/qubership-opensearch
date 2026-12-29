@@ -50,7 +50,7 @@ Curator is not gated on external OpenSearch, matching `curator-pvc.yaml`.
 **3. Plain string comparison of sizes.**
 The PVC's `spec.resources.requests.storage` is compared with the chart value as strings. Storage sizes are always given in `Gi`, so no quantity parsing is needed. *Alternative*: a quantity-to-bytes helper so `5Gi` equals `5120Mi` — rejected as unnecessary complexity.
 
-**4. Collect mismatches, then `fail` once.** Each mismatch reads `PVC <name> size after resize job is <actual> but <parameter> is <chart-size>`; several are joined with `; `. The message names the PVC, the actual request, the chart parameter and its value; the user sets the parameter to the actual size and re-runs.
+**4. Collect mismatches, then `fail` once.** Each mismatch reads `PVC <name> size after resize job is <actual> but <parameter> is <chart-size>`; each error starts on a new line. The message names the PVC, the actual request, the chart parameter and its value; the user sets the parameter to the actual size and re-runs.
 
 **5. The resource migrator removes the annotation; the operator does not.**
 A new step in the job script lists the PVCs of the release namespace, selects those that have the annotation with `jq`, and merge-patches each with the annotation key set to `null`. It runs before the script's early exit for an empty StatefulSet list, so it does not depend on StatefulSets. A failed list or patch exits non-zero, like the other steps. No size comparison. OpenSearch is the only service deployed in its namespace, so the PVCs are not filtered by name. The operator has no annotation code: the cleanup that an earlier iteration of this change added there (`removePVCResizerAnnotation`) was removed.

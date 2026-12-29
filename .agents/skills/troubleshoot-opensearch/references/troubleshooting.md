@@ -1701,7 +1701,7 @@ Error: PVC pvc-opensearch-master-0 size after resize job is 10Gi but opensearch.
 Error: resourceMigration.enabled must be true to remove annotation pvc-changed-by-job-from from PVCs
 ```
 
-One error lists all problems, separated by semicolons.
+One error lists all problems, each on a separate line.
 
 ### How to solve
 
