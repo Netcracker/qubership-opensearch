@@ -35,7 +35,7 @@ See proposal.md for motivation. Observed current state:
 `opensearch.pvcResizerGuard` takes the root context, builds the whole list of (PVC name, chart size, parameter name), `lookup`s each PVC by name and compares. It is included at the top of `cr.yaml`, next to the other `fail` checks; a `fail` in any template aborts the whole release, so nothing is applied. The PVC and StatefulSet templates do not call it.
 *Why*: one place to read and change; no duplicate check for static-PV installs. *Alternatives*: a call next to each size (the first iteration of this change, spread over eight templates); five per-component calls from `cr.yaml` (checks stay separate); a render-only template (not in the CR); a pre-deploy hook Job (error only in Job logs, needs its own RBAC and pod); a `lookup` of all PVCs in the namespace (reads PVCs that are not the release's).
 
-**2. The conditions move into the helper.** Each is the union of the conditions of the calls it replaces. StatefulSet PVC names are `pvc-<sts>-<ordinal>` for ordinals below the replica count.
+**2. The conditions move into the helper.** Each is the union of the conditions of the calls it replaces. StatefulSet PVC names are `pvc-<sts>-<ordinal>` for ordinals below the replica count; `opensearch.statefulSetPvcs` builds them for one StatefulSet.
 
 | PVCs | Checked when | Chart parameter |
 |---|---|---|
@@ -57,7 +57,7 @@ A new step in the job script lists the PVCs of the release namespace, selects th
 *Why*: the hook runs only after a successful render, so the annotation cannot disappear before the guard has seen it. *Alternatives*: keep it in the operator (any reconcile between the resizer job and the Helm upgrade removes the annotation and leaves that upgrade unchecked); a separate hook job (another pod and RBAC for one step); a `post-upgrade` hook (keeps the check on a retry after a failed apply, but is not the resource migrator).
 
 **6. A disabled resource migrator fails the guard, only for annotated PVCs.**
-While it loops over the PVCs, the helper collects the names of the annotated ones. If the list is not empty and `.Values.resourceMigration.enabled` is false (the same condition that leaves the job out), it appends one error naming them to the mismatch errors, so the single `fail` reports everything.
+While it loops over the PVCs, the helper sets a flag if any of them is annotated. If the flag is set and `.Values.resourceMigration.enabled` is false (the same condition that leaves the job out), it appends one error, without PVC names, to the mismatch errors, so the single `fail` reports everything.
 *Why*: without the job the annotation stays, and a later intended size change would be rejected as stale. *Alternatives*: fail whenever the parameter is false (breaks every installation that has the job disabled today, with no annotated PVC to clean up); remove the annotation in a job of its own that ignores the parameter (another job and RBAC, for users who turned the migration off).
 
 ## Risks / Trade-offs
