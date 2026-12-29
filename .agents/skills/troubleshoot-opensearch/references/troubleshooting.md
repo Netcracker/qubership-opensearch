@@ -1723,4 +1723,4 @@ One error lists all problems, separated by semicolons.
 ### Recommendations
 
 For more details, refer to the
-[Persistent Volume Extension and Reduction](installation.md#persistent-volume-extension-and-reduction) section of the Installation Guide.
+[Persistent Volume Extension and Reduction](https://github.com/Netcracker/qubership-opensearch/blob/main/docs/public/installation.md#persistent-volume-extension-and-reduction) section of the Installation Guide.
