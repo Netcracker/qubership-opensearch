@@ -1701,11 +1701,11 @@ Parameters: the root context.
   {{- $pvcs = append $pvcs (dict "name" (printf "pvc-%s-curator" $fullname) "size" (.Values.curator.storage.size | default "1Gi") "parameter" "curator.storage.size") -}}
 {{- end -}}
 {{- $errors := list -}}
-{{- $annotated := list -}}
+{{- $annotated := false -}}
 {{- range $pvc := $pvcs -}}
   {{- $found := lookup "v1" "PersistentVolumeClaim" $.Release.Namespace $pvc.name -}}
   {{- if hasKey (dig "metadata" "annotations" (dict) $found) "pvc-changed-by-job-from" -}}
-    {{- $annotated = append $annotated $pvc.name -}}
+    {{- $annotated = true -}}
     {{- $actual := dig "spec" "resources" "requests" "storage" "" $found | toString -}}
     {{- if ne $actual (toString $pvc.size) -}}
       {{- $errors = append $errors (printf "PVC %s size after resize job is %s but %s is %s" $pvc.name $actual $pvc.parameter (toString $pvc.size)) -}}
@@ -1714,7 +1714,7 @@ Parameters: the root context.
 {{- end -}}
 {{- /* The resource migrator job removes the annotation. Without it the annotation would stay forever. */}}
 {{- if and $annotated (not .Values.resourceMigration.enabled) -}}
-  {{- $errors = append $errors (printf "resourceMigration.enabled must be true to remove annotation pvc-changed-by-job-from from PVC(s) %s" (join ", " $annotated)) -}}
+  {{- $errors = append $errors "resourceMigration.enabled must be true to remove annotation pvc-changed-by-job-from from PVCs" -}}
 {{- end -}}
 {{- if $errors -}}
   {{- fail (join "; " $errors) -}}
