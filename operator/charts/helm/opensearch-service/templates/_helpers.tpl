@@ -1729,6 +1729,6 @@ Parameters: the root context.
   {{- $errors = append $errors "resourceMigration.enabled must be true to remove annotation pvc-changed-by-job-from from PVCs" -}}
 {{- end -}}
 {{- if $errors -}}
-  {{- fail (join "; " $errors) -}}
+  {{- fail (printf "\n%s" (join "\n" $errors)) -}}
 {{- end -}}
 {{- end -}}
