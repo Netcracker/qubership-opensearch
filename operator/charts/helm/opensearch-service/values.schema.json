@@ -5289,7 +5289,7 @@
         },
         "INFRA_OPENSEARCH_FS_GROUP": {
             "$id": "#/properties/INFRA_OPENSEARCH_FS_GROUP",
-            "type": "string",
+            "type": "integer",
             "title": "The INFRA_OPENSEARCH_FS_GROUP schema",
             "description": "This parameter specifies fs group for OpenSearch curator"
         }
