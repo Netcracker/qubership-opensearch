@@ -203,6 +203,7 @@ Steps:
 | Upgrade stuck on migration; legacy indices | Migration job `BackoffLimitExceeded`; `OpenSearchLegacyIndicesDetectedAlert` | `## Indices migration issue` | - |
 | Index creation/rollover rejected | `this action would add [N] total shards, but this cluster currently has [X]/[Y] maximum shards open` | `## Maximum Shards Open Limit Reached` | - |
 | Helm/ArgoCD pre-upgrade or PreSync hook fails | `job opensearch-migration-1x failed`, `Hook: PreSync; Phase: Failed` | `## Upgrade Failed Due to Pre-Deploy Migration Hook` | - |
+| Helm upgrade fails at render after a PVC resize; workloads scaled to 0 | `size after resize job is`, `resourceMigration.enabled must be true to remove annotation` | `## Deployment Fails Because PVC Was Changed by the PVC Resizer Job` | - |
 
 If several rows match, prefer the most specific startup, configuration, migration, TLS, or authorization failure, then resource and shard/replication rows, and generic health last.
 

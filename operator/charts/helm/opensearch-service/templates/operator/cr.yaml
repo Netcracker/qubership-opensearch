@@ -7,6 +7,8 @@
 {{- if and .Values.curator.enabled (or (not .Values.opensearch.snapshots.enabled) .Values.opensearch.snapshots.s3.enabled) (empty (include "curator.storage.storageClassName" . | trim )) }}
   {{- fail "Either opensearch.master.storageClassName or curator.storage.storageClassName must be specified." }}
 {{- end }}
+{{- /* Checks every PVC of the release. This file renders in every install mode: do not wrap it in a condition. */}}
+{{- include "opensearch.pvcResizerGuard" . }}
 apiVersion: netcracker.com/v1
 kind: OpenSearchService
 metadata:
