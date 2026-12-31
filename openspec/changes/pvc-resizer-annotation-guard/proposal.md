@@ -2,6 +2,8 @@
 
 ## Why
 
+Ticket: CPCAP-6937.
+
 An external PVC resizer job can replace OpenSearch PVCs with a new size (larger **or smaller**) and records the previous size in the `pvc-changed-by-job-from` annotation on each PVC. It leaves every Deployment and StatefulSet in the namespace scaled to 0; the rolling-update deployment then has to bring the pods back, and it must do so with the size parameters already set to the **new** size.
 
 If a deploy parameter still holds the old size, the next Helm upgrade or operator reconcile runs against a stale value:
