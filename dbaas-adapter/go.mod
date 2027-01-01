@@ -3,7 +3,7 @@ module github.com/Netcracker/dbaas-opensearch-adapter
 go 1.27
 
 require (
-	github.com/Netcracker/qubership-dbaas-adapter-core v0.12.0
+	github.com/Netcracker/qubership-dbaas-adapter-core v0.13.0
 	github.com/go-playground/validator/v10 v10.27.0
 	github.com/gorilla/handlers v1.5.2
 	github.com/gorilla/mux v1.8.1
