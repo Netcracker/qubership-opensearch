@@ -12,7 +12,7 @@ require (
 replace github.com/Netcracker/dbaas-opensearch-adapter => ../../../../dbaas-adapter
 
 require (
-	github.com/Netcracker/qubership-dbaas-adapter-core v0.12.0 // indirect
+	github.com/Netcracker/qubership-dbaas-adapter-core v0.13.0 // indirect
 	github.com/cenkalti/backoff/v3 v3.2.2 // indirect
 	github.com/docker/distribution v2.8.4-0.20260923142519-db037680f2ac+incompatible // indirect
 	github.com/gabriel-vasile/mimetype v1.4.8 // indirect
