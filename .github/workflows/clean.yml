@@ -53,7 +53,7 @@ jobs:
         run: echo "TAG_NAME=$(echo ${TAG_NAME} | sed 's@refs/heads/@@;s@/@_@g')" >> $GITHUB_ENV
       - name: Get package IDs for delete
         id: get-ids-for-delete
-        uses: Netcracker/get-package-ids@v0.0.1
+        uses: Netcracker/get-package-ids@v0.0.2
         with:
           component-name: ${{ matrix.component.name }}
           component-tag: ${{ env.TAG_NAME }}
